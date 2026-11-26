@@ -68,6 +68,8 @@ table { width: 100%; border-collapse: collapse; margin-top: 12px; text-align: le
 th, td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 th { background: var(--bg); color: var(--muted); white-space: nowrap; font-size: .8rem; }
 td { overflow-wrap: anywhere; font-size: .92rem; }
+.candidate-table .candidate-company { min-width: 8.5rem; overflow-wrap: normal; }
+.candidate-table td:last-child button { white-space: nowrap; }
 .badge { display: inline-block; padding: 3px 7px; border-radius: 5px; background: var(--soft); color: var(--brand-dark); white-space: nowrap; }
 .overdue { color: var(--danger); }
 .empty { padding: 28px 8px; text-align: center; color: var(--muted); }
@@ -212,7 +214,7 @@ input[readonly] { background: var(--bg); }
 </section>
 <section class="board" aria-label="Lista de candidatos">
 <div class="controls"><input id="search" type="search" placeholder="Buscar nome, vaga, área ou responsável" aria-label="Buscar candidatos"><select id="jobFilter" aria-label="Filtrar por vaga"></select><select id="stageFilter" aria-label="Filtrar por etapa"></select><select id="candidateStatusFilter" aria-label="Filtrar por status"></select></div>
-<div class="table-wrap"><table><thead><tr><th scope="col">Candidato</th><th scope="col">Empresa</th><th scope="col">Vaga</th><th scope="col">Data do contato</th><th scope="col">Entrevista</th><th scope="col">Etapa</th><th scope="col">Status</th><th scope="col">Próximo retorno</th><th scope="col">Ficha</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="table-wrap"><table class="candidate-table"><thead><tr><th scope="col">Candidato</th><th scope="col" class="candidate-company">Empresa</th><th scope="col">Vaga</th><th scope="col">Data do contato</th><th scope="col">Entrevista</th><th scope="col">Etapa</th><th scope="col">Status</th><th scope="col">Próximo retorno</th><th scope="col">Ficha</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div class="toolbar bottom"><small id="count"></small><div class="actions"><button id="export">Baixar backup</button><button id="import">Importar backup</button><input type="file" id="backup" accept=".json,application/json" hidden></div></div>
 </section>
 <p class="feedback" id="feedback" role="status"></p>
@@ -327,7 +329,7 @@ input[readonly] { background: var(--bg); }
 <label class="wide">Experiência profissional <textarea name="candidateExperience" rows="3" maxlength="3000"></textarea></label>
 <label class="wide">Observações do processo seletivo <textarea name="candidateNotes" rows="3" maxlength="3000"></textarea></label>
 </div></fieldset>
-<fieldset><legend>Resultados das avaliações</legend><div class="grid">
+<fieldset id="candidateTests" hidden disabled><legend>Resultados das avaliações</legend><div class="grid">
 <label>AC <textarea name="ac" rows="2" maxlength="1500"></textarea></label>
 <label>Beta <textarea name="beta" rows="2" maxlength="1500"></textarea></label>
 <fieldset class="wide bfp-fields"><legend>BFP</legend>
@@ -342,7 +344,7 @@ input[readonly] { background: var(--bg); }
 </fieldset>
 <label class="wide">Outros testes ou avaliação técnica <textarea name="other" rows="2" maxlength="1500"></textarea></label>
 </div></fieldset>
-<fieldset><legend>Relatório da avaliação</legend><div class="grid">
+<fieldset id="candidateTechnicalReport" hidden disabled><legend>Relatório para psicólogo</legend><div class="grid">
 <label>Solicitante <input name="reportRequester" maxlength="180" placeholder="Empresa da candidatura"></label>
 <label>Finalidade <input name="reportPurpose" maxlength="200" placeholder="Avaliação Psicológica Admissional"></label>
 <label>Data ou período da avaliação <input name="reportPeriod" maxlength="100" placeholder="Ex. 26/11/2026"></label>
@@ -354,12 +356,17 @@ input[readonly] { background: var(--bg); }
 <label class="wide">Síntese integrada da avaliação <textarea name="reportAnalysis" rows="5" maxlength="12000"></textarea></label>
 <label class="wide">Conclusão do profissional <textarea name="reportConclusion" rows="3" maxlength="5000"></textarea></label>
 </div></fieldset>
+<fieldset><legend>Relatório para gestor</legend><div class="grid">
+<label class="wide">Observações pertinentes à vaga <textarea name="managerJobObservations" rows="4" maxlength="2000" placeholder="Registre observações ligadas às atividades e exigências do cargo."></textarea></label>
+<label class="wide">Pontos a explorar na entrevista <textarea name="managerInterviewPoints" rows="3" maxlength="1500" placeholder="Ex. pedir um exemplo de como organiza e conclui uma tarefa longa."></textarea></label>
+<label class="wide">Próximo passo no processo seletivo <textarea name="managerNextStep" rows="2" maxlength="1000"></textarea></label>
+</div></fieldset>
 <fieldset><legend>Histórico de contatos e decisões</legend>
 <ul id="history" class="history"></ul>
 <label>Nova anotação <textarea name="note" rows="2" maxlength="2000" placeholder="Ex. entrevista confirmada por telefone"></textarea></label>
 </fieldset>
 <p class="feedback" id="formFeedback" role="status"></p>
-<div class="actions"><button type="button" class="danger" id="remove">Excluir</button><button type="button" id="cancel">Cancelar</button><button class="primary" type="submit">Salvar candidato</button><button type="submit" id="candidateReport">Salvar e gerar relatório</button></div>
+<div class="actions"><button type="button" class="danger" id="remove">Excluir</button><button type="button" id="cancel">Cancelar</button><button class="primary" type="submit">Salvar candidato</button><button type="submit" id="candidateReport" hidden disabled>Gerar relatório para psicólogo</button><button type="submit" id="candidateManagerReport">Gerar relatório para gestor</button></div>
 </form></dialog>
 <dialog id="moduleEditor" aria-labelledby="moduleTitle">
 <form id="moduleForm">
@@ -468,13 +475,27 @@ const fields = ['name', 'job', 'phone', 'owner', 'called', 'interview', 'stage',
 const bfpFields = ['bfpNeuroticismo', 'bfpExtroversao', 'bfpSocializacao', 'bfpRealizacao', 'bfpAbertura'];
 const reportFields = ['reportRequester', 'reportPurpose', 'reportPeriod', 'reportAge', 'reportEducation', 'reportIssue',
   'reportProfessional', 'reportCrp', 'reportAnalysis', 'reportConclusion'];
+const managerReportSections = [
+  ['managerJobObservations', 'Observações pertinentes à vaga'],
+  ['managerInterviewPoints', 'Pontos a explorar na entrevista'],
+  ['managerNextStep', 'Próximo passo no processo seletivo']
+];
 const recruitingFields = ['candidateEmail', 'candidateCity', 'candidateArea', 'candidateStageDetail',
   'candidateStatus', 'candidateUpdateNote', 'candidateReceived', 'candidateSourceId', 'candidateEducation',
   'candidateLastCompany', 'candidateSalary', 'candidateAvailability', 'candidateResumeFile', 'candidateResumeUrl',
   'candidateExperience', 'candidateNotes'];
 const candidateStatuses = ['Em andamento', 'Aprovado', 'Contratado', 'Reprovado', 'Desistência', 'Banco de talentos', 'Pausado'];
-const optionalCandidateFields = [...bfpFields, ...reportFields, ...recruitingFields];
+const optionalCandidateFields = [...bfpFields, ...reportFields, ...recruitingFields, ...managerReportSections.map(([name]) => name)];
 const candidateFields = [...fields, ...optionalCandidateFields];
+const technicalFields = ['ac', 'beta', 'bfp', 'other', ...bfpFields, ...reportFields];
+const sharedCandidateFields = candidateFields.filter(name => !technicalFields.includes(name));
+const technicalKey = record => [companyKey(record.company), record.id];
+function separateCandidate(record) {
+  const shared = {...record};
+  const technical = Object.fromEntries(technicalFields.map(name => [name, shared[name] ?? '']));
+  for (const name of technicalFields) delete shared[name];
+  return {shared, technical};
+}
 const companyName = value => value.trim().replace(/\s+/g, ' ').normalize('NFC');
 const companyKey = value => {
   const name = companyName(value).toLocaleLowerCase('pt-BR');
@@ -499,8 +520,8 @@ function decode(raw) {
   const ids = new Set();
   return data.records.map(record => {
     if (!record || typeof record.id !== 'string' || !record.id || ids.has(record.id) ||
-        !fields.every(name => typeof record[name] === 'string') ||
-        optionalCandidateFields.some(name => record[name] !== undefined && typeof record[name] !== 'string') ||
+        !fields.filter(name => !technicalFields.includes(name)).every(name => typeof record[name] === 'string') ||
+        [...optionalCandidateFields, ...technicalFields].some(name => record[name] !== undefined && typeof record[name] !== 'string') ||
         (record.company !== undefined && typeof record.company !== 'string') ||
         !record.name.trim() || !record.job.trim() || !stages.includes(record.stage) ||
         !Array.isArray(record.history) ||
@@ -524,7 +545,7 @@ function decode(raw) {
   });
 }
 
-const commit = next => saveCloud(next, modules);
+const commit = (next, technicalChange) => saveCloud(next, modules, technicalChange);
 
 const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const displayDate = value => value ? value.split('-').reverse().join('/') : '—';
@@ -573,7 +594,9 @@ function render() {
   for (const record of matches) {
     const row = body.insertRow();
     row.insertCell().textContent = record.name;
-    row.insertCell().textContent = record.company ? names.get(companyKey(record.company)) : unassignedCompany;
+    const company = row.insertCell();
+    company.className = 'candidate-company';
+    company.textContent = record.company ? names.get(companyKey(record.company)) : unassignedCompany;
     row.insertCell().textContent = record.job;
     row.insertCell().textContent = displayDate(record.called);
     row.insertCell().textContent = displayDate(record.interview);
@@ -601,7 +624,14 @@ function updateReason() {
 function openEditor(record) {
   selected = record || null;
   form.reset();
-  candidateFields.forEach(name => { field(name).value = record?.[name] ?? (name === 'stage' ? stages[0] : ''); });
+  const [company, id] = record ? technicalKey(record) : ['', ''];
+  const existingTechnical = cloudPsychologist ? clinicalByCompany.get(company)?.get(id) : null;
+  const values = {...record, ...existingTechnical};
+  candidateFields.forEach(name => { field(name).value = values[name] ?? (name === 'stage' ? stages[0] : ''); });
+  for (const id of ['candidateTests', 'candidateTechnicalReport', 'candidateReport']) {
+    byId(id).hidden = !cloudPsychologist;
+    byId(id).disabled = !cloudPsychologist;
+  }
   field('company').value = activeCompany;
   updateResumeLink();
   updateJobSuggestions();
@@ -662,8 +692,9 @@ field('candidateResumeUrl').addEventListener('input', updateResumeLink);
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  const generateReport = event.submitter === byId('candidateReport');
-  const values = Object.fromEntries(candidateFields.map(name => [name, field(name).value.trim()]));
+  const generateReport = cloudPsychologist && event.submitter === byId('candidateReport');
+  const generateManagerReport = event.submitter === byId('candidateManagerReport');
+  const values = Object.fromEntries((cloudPsychologist ? candidateFields : sharedCandidateFields).map(name => [name, field(name).value.trim()]));
   values.company = activeCompany;
   if (!values.name || !values.company || !values.job || (field('reason').required && !values.reason)) {
     byId('formFeedback').textContent = 'Preencha nome, empresa, vaga e o motivo quando obrigatório.';
@@ -676,6 +707,11 @@ form.addEventListener('submit', async event => {
   if (generateReport && !values.reportConclusion) {
     byId('formFeedback').textContent = 'Preencha a conclusão do profissional para gerar o relatório.';
     field('reportConclusion').focus();
+    return;
+  }
+  if (generateManagerReport && !managerReportSections.some(([name]) => values[name])) {
+    byId('formFeedback').textContent = 'Preencha pelo menos um campo do relatório para gestor.';
+    field('managerJobObservations').focus();
     return;
   }
   const history = [...(selected?.history ?? [])];
@@ -692,10 +728,13 @@ form.addEventListener('submit', async event => {
   try {
     const id = selected?.id ?? crypto.randomUUID();
     const record = {...values, id, history};
-    await commit(selected ? records.map(item => item.id === id && belongsToCompany(item, values.company) ? record : item) : [...records, record]);
+    const {shared, technical} = separateCandidate(record);
+    const technicalChange = cloudPsychologist ? {company: companyKey(values.company), id, technical} : undefined;
+    await commit(selected ? records.map(item => item.id === id && belongsToCompany(item, values.company) ? shared : item) : [...records, shared], technicalChange);
     editor.close();
     byId('feedback').textContent = 'Candidatura salva.';
     if (generateReport) openCandidateReport(record);
+    if (generateManagerReport) openManagerCandidateReport(record);
   } catch (error) {
     byId('formFeedback').textContent = 'Não foi possível salvar. ' + error.message;
   }
@@ -740,7 +779,13 @@ backup.addEventListener('change', async () => {
     if (!cloudAdmin) throw new Error('Apenas administradores podem importar backups.');
     const rawData = JSON.parse(raw);
     const next = rawData.modules === undefined ? emptyModules() : decodeModules(rawData.modules);
-    const imported = decode(raw);
+    const imported = decode(raw).map(record => {
+      const {shared, technical} = separateCandidate(record);
+      if (Object.values(technical).some(value => value.trim())) {
+        throw new Error('Este backup contém avaliações psicológicas e precisa de uma importação técnica restrita.');
+      }
+      return shared;
+    });
     const all = [...imported, ...sharedLists.flatMap(name => next[name])];
     if (all.some(item => !item.company) &&
         (!company || !confirm('Vincular os registros sem empresa a ' + company + '?'))) return;
@@ -1410,7 +1455,7 @@ function openReport(title, context) {
 }
 
 function openCandidateReport(record) {
-  openReport('Relatório de avaliação');
+  openReport('Relatório de avaliação · Psicólogo');
   const body = byId('reportBody');
   body.classList.add('candidate-report');
   const identification = document.createElement('div');
@@ -1445,6 +1490,18 @@ function openCandidateReport(record) {
   const signature = [record.reportIssue, record.reportProfessional, record.reportCrp && 'CRP ' + record.reportCrp]
     .filter(Boolean).join('\n');
   if (signature) reportText('p', signature).className = 'report-signature';
+  byId('reportEditor').showModal();
+}
+
+function openManagerCandidateReport(record) {
+  openReport('Relatório de seleção · Gestor', record.company);
+  reportText('p', 'Uso confidencial no processo seletivo.');
+  reportText('p', 'Candidato: ' + record.name + '\nVaga: ' + record.job);
+  for (const [name, label] of managerReportSections) {
+    if (!record[name]) continue;
+    reportText('h3', label);
+    reportText('p', record[name]);
+  }
   byId('reportEditor').showModal();
 }
 
@@ -1883,12 +1940,15 @@ let availableCompanies = new Map();
 let cloudVersions = new Map();
 let cloudUser = '';
 let cloudAdmin = false;
+let cloudPsychologist = false;
+let clinicalByCompany = new Map();
 let cloudBusy = false;
 
 function unpackCloud(rows, companies) {
   const nextRecords = [];
   const nextModules = emptyModules();
   const versions = new Map();
+  const clinical = new Map();
   for (const row of rows) {
     const company = companies.get(row.company_id);
     if (!company) continue;
@@ -1899,17 +1959,19 @@ function unpackCloud(rows, companies) {
       if (!belongsToCompany(item, company)) throw new Error('Registro associado à empresa incorreta.');
       item.company = company;
     }
-    nextRecords.push(...decodedRecords);
+    nextRecords.push(...decodedRecords.map(record => separateCandidate(record).shared));
+    const privateRow = row.near_rh_technical_records;
+    if (privateRow?.assessments) clinical.set(row.company_id, new Map(Object.entries(privateRow.assessments)));
     for (const name of sharedLists) nextModules[name].push(...decodedModules[name]);
     versions.set(row.company_id, row.version);
   }
-  return {nextRecords, nextModules, versions};
+  return {nextRecords, nextModules, versions, clinical};
 }
 
-async function fetchCloud() {
+async function fetchCloud(includeTechnical = cloudPsychologist) {
   const [companies, records] = await Promise.all([
     authClient.from('near_rh_companies').select('id,name').order('name'),
-    authClient.from('near_rh_company_records').select('company_id,version,payload')
+    authClient.from('near_rh_company_records').select('company_id,version,payload' + (includeTechnical ? ',near_rh_technical_records(assessments)' : ''))
   ]);
   if (companies.error || records.error) throw new Error('Não foi possível carregar os registros da nuvem.');
   const directory = new Map(companies.data.filter(item => !isRemovedCompany(item.name)).map(item => [item.id, item.name]));
@@ -1919,6 +1981,7 @@ async function fetchCloud() {
 function displayCloud(snapshot) {
   availableCompanies = snapshot.directory;
   cloudVersions = snapshot.versions;
+  clinicalByCompany = snapshot.clinical;
   records = snapshot.nextRecords;
   modules = snapshot.nextModules;
   if (!availableCompanies.has(companyKey(activeCompany))) {
@@ -1940,26 +2003,38 @@ function cloudPayload(company, list, data) {
   return {records: onlyCompany(list), modules: scoped};
 }
 
-async function saveCloud(nextRecords, nextModules) {
+async function saveCloud(nextRecords, nextModules, technicalChange) {
   if (!cloudUser || cloudBusy) throw new Error('Aguarde a operação atual terminar.');
   const user = cloudUser;
   const revision = authCheck;
   const changes = [];
   for (const [id, company] of availableCompanies) {
     const payload = cloudPayload(company, nextRecords, nextModules);
-    if (JSON.stringify(payload) !== JSON.stringify(cloudPayload(company, records, modules))) {
-      changes.push({company_id: id, version: cloudVersions.get(id) ?? 0, payload});
+    const change = {company_id: id, version: cloudVersions.get(id) ?? 0, payload};
+    if (technicalChange?.company === id) {
+      const stored = clinicalByCompany.get(id)?.get(technicalChange.id) ?? {};
+      if (technicalFields.some(name => (stored[name] ?? '') !== technicalChange.technical[name])) {
+        change.technical = {candidate_id: technicalChange.id, values: technicalChange.technical};
+      }
+    }
+    if (change.technical || JSON.stringify(payload) !== JSON.stringify(cloudPayload(company, records, modules))) {
+      changes.push(change);
     }
   }
   if (!changes.length) return;
   cloudBusy = true;
   try {
-    const {data, error} = await authClient.rpc('near_rh_save_records', {changes});
+    const {data, error} = await authClient.rpc('near_rh_save_records_restricted', {changes});
     if (user !== cloudUser || revision !== authCheck) throw new Error('A sessão mudou. Atualize os registros.');
     if (error?.code === '40001') throw new Error('Outra pessoa alterou esses dados. Copie sua edição, feche o formulário e clique em Atualizar registros antes de tentar de novo.');
     if (error || data?.length !== changes.length) throw new Error('O salvamento na nuvem falhou. Atualize para conferir antes de tentar de novo.');
     byId('cloudStatus').textContent = '';
     for (const row of data) cloudVersions.set(row.company_id, row.version);
+    for (const {company_id, technical} of changes) {
+      if (!technical) continue;
+      if (!clinicalByCompany.has(company_id)) clinicalByCompany.set(company_id, new Map());
+      clinicalByCompany.get(company_id).set(technical.candidate_id, technical.values);
+    }
     records = nextRecords;
     modules = nextModules;
     renderWorkspace();
@@ -1995,6 +2070,9 @@ function showLogin(message = '') {
   authCheck++;
   cloudUser = '';
   cloudAdmin = false;
+  cloudPsychologist = false;
+  clinicalByCompany = new Map();
+  form.reset();
   availableCompanies = new Map();
   cloudVersions = new Map();
   records = [];
@@ -2022,16 +2100,17 @@ async function authorizeSession(session) {
       return;
     }
     const {data, error: accessError} = await authClient.from('near_rh_access')
-      .select('user_id,is_admin').eq('user_id', user.id).maybeSingle();
+      .select('user_id,is_admin,is_psychologist').eq('user_id', user.id).maybeSingle();
     if (check !== authCheck) return;
     if (accessError || !data) {
       showLogin(accessError ? 'Não foi possível verificar a autorização. Tente novamente.' : 'Esta conta ainda não tem acesso ao NEAR RH.');
       return;
     }
-    const snapshot = await fetchCloud();
+    const snapshot = await fetchCloud(data.is_psychologist === true);
     if (check !== authCheck) return;
     cloudUser = user.id;
     cloudAdmin = data.is_admin === true;
+    cloudPsychologist = data.is_psychologist === true;
     displayCloud(snapshot);
     byId('accountEmail').textContent = user.email || 'Conta autorizada';
     byId('loginScreen').hidden = true;
