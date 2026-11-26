@@ -93,6 +93,7 @@ legend { padding: 0 5px; color: var(--brand-dark); font-weight: 650; }
 .wide { grid-column: 1 / -1; }
 label { display: grid; gap: 5px; font-size: .88rem; }
 textarea { resize: vertical; width: 100%; }
+.bfp-fields { margin: 4px 0 0; }
 .history { padding-left: 20px; font-size: .9rem; }
 .history li { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -139,6 +140,13 @@ input[readonly] { background: var(--bg); }
 .health-followup { margin-top: 24px; }
 #reportBody h3 { margin-top:24px; }
 #reportBody p { white-space: pre-wrap; overflow-wrap: anywhere; }
+#reportBody.candidate-report { font: 11pt/1.5 Georgia, "Times New Roman", serif; color: #18232a; }
+.candidate-report .report-identification p { margin: 0 0 5px; }
+#reportBody.candidate-report h2 { font-size: 16pt; text-align: center; margin: 0 0 18px; }
+#reportBody.candidate-report h3 { font-size: 11pt; margin: 14px 0 4px; break-after: avoid; }
+#reportBody.candidate-report .report-copy { margin: 0 0 10px; orphans: 3; widows: 3; }
+.candidate-report .report-signature { margin-top: 28px; break-inside: avoid; }
+@page { size: A4; margin: 18mm; }
 @media print {
   body:has(#reportEditor[open]) > :not(#reportEditor), #reportEditor > .actions { display:none !important; }
   #reportEditor[open] { position:static; display:block; width:auto; max-height:none; border:0; padding:0; overflow:visible; }
@@ -302,15 +310,36 @@ input[readonly] { background: var(--bg); }
 <fieldset><legend>Resultados das avaliações</legend><div class="grid">
 <label>AC <textarea name="ac" rows="2" maxlength="1500"></textarea></label>
 <label>Beta <textarea name="beta" rows="2" maxlength="1500"></textarea></label>
-<label>BFP <textarea name="bfp" rows="2" maxlength="1500"></textarea></label>
-<label>Outros testes ou avaliação técnica <textarea name="other" rows="2" maxlength="1500"></textarea></label>
+<fieldset class="wide bfp-fields"><legend>BFP</legend>
+<div class="grid">
+<label>Neuroticismo <input name="bfpNeuroticismo" maxlength="250"></label>
+<label>Extroversão <input name="bfpExtroversao" maxlength="250"></label>
+<label>Socialização <input name="bfpSocializacao" maxlength="250"></label>
+<label>Realização <input name="bfpRealizacao" maxlength="250"></label>
+<label>Abertura <input name="bfpAbertura" maxlength="250"></label>
+<label class="wide">Síntese do BFP <textarea name="bfp" rows="6" maxlength="5000"></textarea></label>
+</div>
+</fieldset>
+<label class="wide">Outros testes ou avaliação técnica <textarea name="other" rows="2" maxlength="1500"></textarea></label>
+</div></fieldset>
+<fieldset><legend>Relatório da avaliação</legend><div class="grid">
+<label>Solicitante <input name="reportRequester" maxlength="180" placeholder="Empresa da candidatura"></label>
+<label>Finalidade <input name="reportPurpose" maxlength="200" placeholder="Avaliação Psicológica Admissional"></label>
+<label>Data ou período da avaliação <input name="reportPeriod" maxlength="100" placeholder="Ex. 26/11/2026"></label>
+<label>Idade <input name="reportAge" maxlength="20" placeholder="Ex. 25 anos"></label>
+<label>Escolaridade <input name="reportEducation" maxlength="160"></label>
+<label>Local e data de emissão <input name="reportIssue" maxlength="150"></label>
+<label>Profissional responsável <input name="reportProfessional" maxlength="160"></label>
+<label>CRP <input name="reportCrp" maxlength="30"></label>
+<label class="wide">Síntese integrada da avaliação <textarea name="reportAnalysis" rows="5" maxlength="12000"></textarea></label>
+<label class="wide">Conclusão do profissional <textarea name="reportConclusion" rows="3" maxlength="5000"></textarea></label>
 </div></fieldset>
 <fieldset><legend>Histórico de contatos e decisões</legend>
 <ul id="history" class="history"></ul>
 <label>Nova anotação <textarea name="note" rows="2" maxlength="2000" placeholder="Ex. entrevista confirmada por telefone"></textarea></label>
 </fieldset>
 <p class="feedback" id="formFeedback" role="status"></p>
-<div class="actions"><button type="button" class="danger" id="remove">Excluir</button><button type="button" id="cancel">Cancelar</button><button class="primary" type="submit">Salvar candidato</button></div>
+<div class="actions"><button type="button" class="danger" id="remove">Excluir</button><button type="button" id="cancel">Cancelar</button><button class="primary" type="submit">Salvar candidato</button><button type="submit" id="candidateReport">Salvar e gerar relatório</button></div>
 </form></dialog>
 <dialog id="moduleEditor" aria-labelledby="moduleTitle">
 <form id="moduleForm">
@@ -416,6 +445,11 @@ const key = 'tadsson-rh-v1:' + location.pathname.replace(/\/index\.html$/, '/');
 const stages = ['Recebido', 'Chamado', 'Entrevista', 'Em avaliação', 'Banco de talentos', 'Contratado', 'Não contratado', 'Desistiu'];
 const closed = ['Contratado', 'Não contratado', 'Desistiu'];
 const fields = ['name', 'job', 'phone', 'owner', 'called', 'interview', 'stage', 'followup', 'action', 'reason', 'ac', 'beta', 'bfp', 'other'];
+const bfpFields = ['bfpNeuroticismo', 'bfpExtroversao', 'bfpSocializacao', 'bfpRealizacao', 'bfpAbertura'];
+const reportFields = ['reportRequester', 'reportPurpose', 'reportPeriod', 'reportAge', 'reportEducation', 'reportIssue',
+  'reportProfessional', 'reportCrp', 'reportAnalysis', 'reportConclusion'];
+const optionalCandidateFields = [...bfpFields, ...reportFields];
+const candidateFields = [...fields, ...optionalCandidateFields];
 const companyName = value => value.trim().replace(/\s+/g, ' ').normalize('NFC');
 const companyKey = value => {
   const name = companyName(value).toLocaleLowerCase('pt-BR');
@@ -441,6 +475,7 @@ function decode(raw) {
   return data.records.map(record => {
     if (!record || typeof record.id !== 'string' || !record.id || ids.has(record.id) ||
         !fields.every(name => typeof record[name] === 'string') ||
+        optionalCandidateFields.some(name => record[name] !== undefined && typeof record[name] !== 'string') ||
         (record.company !== undefined && typeof record.company !== 'string') ||
         !record.name.trim() || !record.job.trim() || !stages.includes(record.stage) ||
         !Array.isArray(record.history) ||
@@ -457,7 +492,7 @@ function decode(raw) {
     ids.add(record.id);
     return {
       id: record.id,
-      ...Object.fromEntries(fields.map(name => [name, record[name]])),
+      ...Object.fromEntries(candidateFields.map(name => [name, record[name] ?? ''])),
       company: companyName(record.company ?? ''),
       history: record.history.map(({date, text}) => ({date, text}))
     };
@@ -538,7 +573,7 @@ function updateReason() {
 function openEditor(record) {
   selected = record || null;
   form.reset();
-  fields.forEach(name => { field(name).value = record?.[name] ?? (name === 'stage' ? stages[0] : ''); });
+  candidateFields.forEach(name => { field(name).value = record?.[name] ?? (name === 'stage' ? stages[0] : ''); });
   field('company').value = activeCompany;
   updateJobSuggestions();
   byId('editorTitle').textContent = record ? 'Ficha do candidato' : 'Novo candidato';
@@ -575,10 +610,16 @@ field('stage').addEventListener('change', updateReason);
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  const values = Object.fromEntries(fields.map(name => [name, field(name).value.trim()]));
+  const generateReport = event.submitter === byId('candidateReport');
+  const values = Object.fromEntries(candidateFields.map(name => [name, field(name).value.trim()]));
   values.company = activeCompany;
   if (!values.name || !values.company || !values.job || (field('reason').required && !values.reason)) {
     byId('formFeedback').textContent = 'Preencha nome, empresa, vaga e o motivo quando obrigatório.';
+    return;
+  }
+  if (generateReport && !values.reportConclusion) {
+    byId('formFeedback').textContent = 'Preencha a conclusão do profissional para gerar o relatório.';
+    field('reportConclusion').focus();
     return;
   }
   const history = [...(selected?.history ?? [])];
@@ -593,6 +634,7 @@ form.addEventListener('submit', async event => {
     await commit(selected ? records.map(item => item.id === id && belongsToCompany(item, values.company) ? record : item) : [...records, record]);
     editor.close();
     byId('feedback').textContent = 'Candidatura salva.';
+    if (generateReport) openCandidateReport(record);
   } catch (error) {
     byId('formFeedback').textContent = 'Não foi possível salvar. ' + error.message;
   }
@@ -1298,9 +1340,50 @@ function reportText(tag, text, parent = byId('reportBody')) {
 }
 
 function openReport(title, context) {
-  byId('reportBody').replaceChildren();
+  const body = byId('reportBody');
+  body.replaceChildren();
+  body.classList.remove('candidate-report');
   reportText('h2', title).id = 'reportTitle';
-  reportText('p', context);
+  if (context) reportText('p', context);
+}
+
+function openCandidateReport(record) {
+  openReport('Relatório de avaliação');
+  const body = byId('reportBody');
+  body.classList.add('candidate-report');
+  const identification = document.createElement('div');
+  identification.className = 'report-identification';
+  body.append(identification);
+  const details = [
+    ['Entrevista solicitada por', record.reportRequester || record.company],
+    ['Finalidade', record.reportPurpose || 'Avaliação Psicológica Admissional'],
+    ['Data / Período do exame', record.reportPeriod || (record.interview && displayDate(record.interview))],
+    ['Nome', record.name], ['Idade', record.reportAge], ['Escolaridade', record.reportEducation], ['Função', record.job]
+  ];
+  for (const [label, value] of details) {
+    if (!value) continue;
+    const line = document.createElement('p');
+    reportText('strong', label + ': ', line);
+    line.append(document.createTextNode(value));
+    identification.append(line);
+  }
+  const sections = [
+    ['AC – Atenção Concentrada', record.ac],
+    ['Beta III – Teste Não Verbal de Inteligência', record.beta],
+    ['BFP – Síntese', record.bfp],
+    ['Outros instrumentos e avaliação técnica', record.other],
+    ['Síntese integrada da avaliação', record.reportAnalysis],
+    ['Conclusão', record.reportConclusion]
+  ];
+  for (const [title, value] of sections) {
+    if (!value) continue;
+    reportText('h3', title);
+    reportText('p', value).className = 'report-copy';
+  }
+  const signature = [record.reportIssue, record.reportProfessional, record.reportCrp && 'CRP ' + record.reportCrp]
+    .filter(Boolean).join('\n');
+  if (signature) reportText('p', signature).className = 'report-signature';
+  byId('reportEditor').showModal();
 }
 
 byId('reportClose').addEventListener('click', () => byId('reportEditor').close());
