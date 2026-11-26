@@ -1,0 +1,1817 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d2733">
+<title>NEAR RH</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f3f6f6;
+  --panel: #fff;
+  --ink: #0d2733;
+  --muted: #526773;
+  --line: #dbe4e7;
+  --soft: #e9f2f0;
+  --brand: #0b7a6c;
+  --brand-dark: #075a50;
+  --danger: #a12d37;
+  font-family: system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+header { background: var(--ink); color: #fff; border-bottom: 3px solid var(--brand); }
+.brand, main { max-width: 1200px; margin: auto; padding-inline: 24px; }
+.brand { padding-block: 22px; }
+.brand h1 { margin: 0; font-size: 1.35rem; font-weight: 650; }
+.brand strong { font-weight: 800; }
+main { padding-bottom: 36px; }
+
+.toolbar, .actions, .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+.toolbar, .actions { align-items: center; }
+.toolbar { justify-content: space-between; }
+.toolbar h2 { margin: 0; font-size: clamp(1.4rem, 3.5vw, 1.95rem); }
+.modules { margin-bottom: 26px; padding-block: 16px; border-bottom: 1px solid var(--line); }
+.muted, small { color: var(--muted); }
+.notice { margin: 12px 0 18px; font-size: .875rem; line-height: 1.55; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.metric, .board { padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.metric strong { display: block; color: var(--brand-dark); font-size: 1.75rem; }
+.metric span { color: var(--muted); font-size: .86rem; }
+
+button, input, select, textarea {
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #a5b5bd;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+button { cursor: pointer; font-weight: 600; }
+button:hover { background: var(--soft); border-color: var(--brand); }
+button.primary { background: var(--brand-dark); color: #fff; border-color: var(--brand-dark); }
+button.primary:hover { background: var(--brand); border-color: var(--brand); }
+.modules button[aria-pressed="true"] { background: var(--soft); color: var(--brand-dark); border-color: var(--brand); }
+button.danger { color: var(--danger); }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.controls { align-items: end; }
+.controls > * { flex: 1; min-width: min(100%, 145px); }
+.company-scope { max-width: 340px; margin-bottom: 16px; font-weight: 650; }
+.company-scope select { width: 100%; font-weight: 400; }
+
+.table-wrap { overflow: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 12px; text-align: left; }
+th, td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { background: var(--bg); color: var(--muted); white-space: nowrap; font-size: .8rem; }
+td { overflow-wrap: anywhere; font-size: .92rem; }
+.badge { display: inline-block; padding: 3px 7px; border-radius: 5px; background: var(--soft); color: var(--brand-dark); white-space: nowrap; }
+.overdue { color: var(--danger); }
+.empty { padding: 28px 8px; text-align: center; color: var(--muted); }
+.bottom { margin-top: 14px; }
+.feedback { min-height: 1.5em; color: var(--brand-dark); }
+.feedback:empty { min-height: 0; margin: 0; }
+
+dialog {
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+}
+dialog::backdrop { background: rgb(13 39 51 / 55%); }
+dialog h2 { margin: 0 0 12px; }
+dialog .actions { justify-content: flex-end; margin-top: 14px; }
+fieldset { min-width: 0; margin: 0 0 14px; padding: 12px; border: 1px solid var(--line); border-radius: 7px; }
+legend { padding: 0 5px; color: var(--brand-dark); font-weight: 650; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wide { grid-column: 1 / -1; }
+label { display: grid; gap: 5px; font-size: .88rem; }
+textarea { resize: vertical; width: 100%; }
+.history { padding-left: 20px; font-size: .9rem; }
+.history li { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.climate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 12px; }
+.climate-grid h4, .climate-actions h3 { margin: 0 0 6px; }
+.climate-result { margin-top: 10px; font-size: .88rem; }
+.climate-result progress { display: block; width: 100%; height: 8px; margin-top: 5px; accent-color: var(--brand); }
+.climate-actions { margin-top: 20px; }
+
+@media (max-width: 600px) {
+  main, .brand { padding-inline: 14px; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid { grid-template-columns: 1fr; }
+  .board { padding: 12px; }
+}
+.brand { padding-block: 26px; }
+.brand h1 { font-size: 1.55rem; letter-spacing: .035em; }
+header { background: linear-gradient(115deg, #10272f, #15483f); }
+.workspace-picker {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 20px 14px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.workspace-picker label { min-width: min(300px, 100%); font-weight: 700; }
+.workspace-picker button { margin-inline-start: auto; }
+.modules { padding-top: 0; }
+.modules button { border-color: var(--line); }
+.modules button[aria-pressed="true"] { background: var(--brand-dark); color: white; }
+input[readonly] { background: var(--bg); }
+@media (max-width: 600px) {
+  .workspace-picker label, .workspace-picker button { width: 100%; }
+  .modules button { flex: 1 1 145px; }
+}
+.board, .metric { box-shadow: 0 6px 18px rgb(13 39 51 / 5%); }
+#companyList { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; list-style:none; padding:0; }
+#companyList li { background:var(--soft); padding:10px 14px; border-radius:6px; }
+#assignLegacy { margin-bottom:14px; }
+.health-followup { margin-top: 24px; }
+#reportBody h3 { margin-top:24px; }
+#reportBody p { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media print {
+  body:has(#reportEditor[open]) > :not(#reportEditor), #reportEditor > .actions { display:none !important; }
+  #reportEditor[open] { position:static; display:block; width:auto; max-height:none; border:0; padding:0; overflow:visible; }
+  #reportEditor::backdrop { background:white; }
+  #reportEditor tr { break-inside:avoid; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1><strong>NEAR</strong> RH</h1></div>
+</header>
+<main>
+<div class="workspace-picker">
+<label>Empresa atendida <select id="workspaceCompany"></select></label>
+<button type="button" id="manageCompanies">Gerenciar empresas</button>
+</div>
+<nav id="moduleNav" hidden class="actions modules" aria-label="Áreas do RH">
+<button type="button" class="primary" data-module="candidates" aria-controls="candidates" aria-pressed="true">R&amp;S</button>
+<button type="button" data-module="climate" aria-controls="climate" aria-pressed="false">Pesquisa de clima</button>
+<button type="button" data-module="health" aria-controls="health" aria-pressed="false">Saúde do Colaborador</button>
+<button type="button" data-module="training" aria-controls="training" aria-pressed="false">Treinamento e Desenvolvimento</button>
+<button type="button" data-module="minutes" aria-controls="minutes" aria-pressed="false">Atas de Reunião</button>
+</nav>
+<p id="workspaceEmpty" class="board bottom">Selecione uma empresa para abrir as áreas de trabalho.</p>
+<form id="assignLegacy" class="board controls bottom" hidden>
+<label>Vincular registros antigos à empresa <select id="legacyDestination" required></select></label>
+<label>Ano da pesquisa anterior, se houver <input id="legacyYear" type="number" min="1900" max="2100"></label>
+<button type="submit">Vincular registros sem empresa</button>
+</form>
+<section id="candidates" hidden>
+<div class="toolbar"><h2>Recrutamento e seleção</h2><button class="primary" id="new">+ Novo candidato</button></div>
+<p class="notice muted">Uso local · Os registros ficam neste navegador. Use um perfil de trabalho de acesso restrito. Guarde os backups em local protegido e mantenha apenas o resumo necessário dos testes.</p>
+
+<section class="metrics" aria-label="Indicadores da seleção de empresas">
+<div class="metric"><strong id="total">0</strong><span>Candidaturas</span></div>
+<div class="metric"><strong id="active">0</strong><span>Em andamento</span></div>
+<div class="metric"><strong id="due">0</strong><span>Retornos até hoje</span></div>
+<div class="metric"><strong id="hired">0</strong><span>Contratados</span></div>
+</section>
+<section class="board" aria-label="Lista de candidatos">
+<div class="controls"><input id="search" type="search" placeholder="Buscar nome, empresa, vaga ou responsável" aria-label="Buscar candidatos"><select id="jobFilter" aria-label="Filtrar por vaga"></select><select id="stageFilter" aria-label="Filtrar por etapa"></select></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Candidato</th><th scope="col">Empresa</th><th scope="col">Vaga</th><th scope="col">Data do contato</th><th scope="col">Entrevista</th><th scope="col">Etapa</th><th scope="col">Próximo retorno</th><th scope="col">Ficha</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="toolbar bottom"><small id="count"></small><div class="actions"><button id="export">Baixar backup</button><button id="import">Importar backup</button><input type="file" id="backup" accept=".json,application/json" hidden></div></div>
+</section>
+<p class="feedback" id="feedback" role="status"></p>
+</section>
+<section id="climate" hidden>
+<div class="toolbar"><h2>Pesquisa de clima</h2><div class="actions">
+<button id="climateReport">Emitir relatório</button><button class="primary" id="climateImport">Importar HTML ou XLSX</button>
+<input type="file" id="climateFile" accept=".html,.htm,.xlsx" hidden></div></div>
+<p class="notice muted">Importe uma tabela de respostas do formulário ou uma tabela HTML com tema, resposta e quantidade. O sistema guarda as contagens das perguntas fechadas.</p>
+<div class="controls"><label>Ano exibido <select id="climateYear"></select></label>
+<label>Ano da pesquisa para importar <input id="importYear" type="number" min="1900" max="2100" placeholder="Detectar pelo arquivo"></label></div>
+<div id="climateSummary"></div>
+<section class="board climate-actions">
+<div class="toolbar"><h3>Plano de ação</h3><button id="climateNew">+ Nova ação</button></div>
+<p class="notice muted">A importação sugere até três ações a partir das respostas fechadas. Abra uma ação para revisar o responsável sugerido e definir o prazo.</p>
+<div class="table-wrap"><table><thead><tr><th>Ciclo</th><th>Tema</th><th>Ação</th><th>Responsável</th><th>Prazo</th><th>Situação</th><th>Registro</th></tr></thead><tbody id="climateActions"></tbody></table></div>
+</section>
+</section>
+<section id="health" hidden>
+<div class="toolbar"><h2>Saúde do Colaborador</h2></div>
+<p class="notice muted">Área privativa. O prontuário fica criptografado neste navegador, com uma senha própria para cada empresa.</p>
+<form id="vaultAccess" class="board controls">
+<label>Senha do prontuário <input id="vaultPassword" autocomplete="current-password" type="password" minlength="12" required></label>
+<label id="vaultConfirmLabel">Confirme a senha <input id="vaultConfirm" autocomplete="new-password" type="password" minlength="12" required></label>
+<button class="primary" id="vaultUnlock" type="submit">Desbloquear prontuário</button>
+</form>
+<div id="vaultPanel" class="board" hidden>
+<div class="toolbar"><h3>Prontuários de acolhimento</h3><div class="actions">
+<button id="healthNew" class="primary">+ Registrar sessão</button>
+<button id="vaultBackup">Baixar backup criptografado</button>
+<button id="vaultLock">Bloquear</button>
+</div></div>
+<div class="controls bottom">
+<label>Colaborador <input type="search" id="healthSearch" placeholder="Buscar pelo nome"></label>
+<label>Ano do relatório <input id="healthYear" type="number" min="1900" max="2100"></label>
+<button id="healthReport">Emitir relatório gerencial</button>
+</div>
+<div class="table-wrap"><table><thead><tr><th>Data</th><th>Colaborador</th><th>Profissional</th><th>Registro</th></tr></thead><tbody id="healthRows"></tbody></table></div>
+</div>
+<section id="staff" class="health-followup" aria-labelledby="staffTitle">
+<div class="toolbar"><h3 id="staffTitle">Acompanhamento semanal</h3><button class="primary" id="staffNew">+ Novo acompanhamento</button></div>
+<p class="notice muted">Registre o andamento da semana e combine os próximos passos com cada funcionário. Os dados ficam neste navegador.</p>
+<div class="board">
+<div class="controls">
+<label>Semana de referência<input type="date" id="staffWeek"></label>
+<label>Funcionário ou setor<input type="search" id="staffSearch" placeholder="Buscar por nome ou setor"></label>
+<label>Situação<select id="staffStatusFilter"></select></label>
+<button id="staffAll">Todas as semanas</button>
+</div>
+<div class="table-wrap"><table><thead><tr><th>Semana de</th><th>Funcionário</th><th>Setor</th><th>Próxima ação</th><th>Prazo</th><th>Situação</th><th>Registro</th></tr></thead><tbody id="staffRows"></tbody></table></div>
+</div>
+</section>
+</section>
+<section id="training" hidden>
+<div class="toolbar"><h2>Treinamento e Desenvolvimento</h2><button class="primary" id="trainingNew">+ Novo registro</button></div>
+<div class="board bottom">
+<label class="company-scope">Buscar registros <input type="search" id="trainingSearch"></label>
+<div class="table-wrap"><table><thead><tr><th scope="col">Data</th><th scope="col">Formato</th><th scope="col">Colaborador ou grupo</th><th scope="col">Cargo ou área</th><th scope="col">Registro</th></tr></thead><tbody id="trainingRows"></tbody></table></div>
+</div>
+</section>
+<section id="minutes" hidden>
+<div class="toolbar"><h2>Atas de Reunião</h2><button class="primary" id="minutesNew">+ Nova ata</button></div>
+<div class="board bottom">
+<label class="company-scope">Buscar registros <input type="search" id="minutesSearch"></label>
+<div class="table-wrap"><table><thead><tr><th scope="col">Data</th><th scope="col">Reunião</th><th scope="col">Responsável pela ata</th><th scope="col">Registro</th></tr></thead><tbody id="minutesRows"></tbody></table></div>
+</div>
+</section>
+<section id="companyDirectory" hidden>
+<div class="toolbar"><h2>Empresas atendidas</h2><button id="closeCompanies">Voltar</button></div>
+<section class="board bottom">
+<form id="companyForm" class="controls">
+<label>Nome da nova empresa <input id="companyName" required maxlength="150"></label>
+<button class="primary" type="submit">Cadastrar empresa</button>
+</form>
+<ul id="companyList"></ul>
+</section>
+</section>
+<p class="feedback" id="moduleFeedback" role="status" hidden></p>
+</main>
+<dialog id="editor" aria-labelledby="editorTitle"><form id="candidateForm">
+<h2 id="editorTitle"></h2>
+<fieldset><legend>Candidatura</legend><div class="grid">
+<label>Nome <input name="name" required maxlength="180"></label>
+<label>Empresa atendida <input name="company" readonly></label>
+<label>Vaga <input name="job" required maxlength="150" list="jobs"></label><datalist id="jobs"></datalist>
+<label>Telefone <input name="phone" type="tel" maxlength="40"></label>
+<label>Responsável <input name="owner" maxlength="120"></label>
+<label>Data em que foi chamado <input name="called" type="date"></label>
+<label>Data da entrevista <input name="interview" type="date"></label>
+<label>Etapa <select name="stage"></select></label>
+<label>Data do próximo retorno <input name="followup" type="date"></label>
+<label class="wide">Próxima ação <input name="action" maxlength="220" placeholder="Ex. confirmar entrevista"></label>
+<label class="wide" id="reasonLabel">Motivo do encerramento <textarea name="reason" rows="2" maxlength="1500" placeholder="Descreva o motivo de forma objetiva e relacionada à vaga."></textarea></label>
+</div></fieldset>
+<fieldset><legend>Resultados das avaliações</legend><div class="grid">
+<label>AC <textarea name="ac" rows="2" maxlength="1500"></textarea></label>
+<label>Beta <textarea name="beta" rows="2" maxlength="1500"></textarea></label>
+<label>BFP <textarea name="bfp" rows="2" maxlength="1500"></textarea></label>
+<label>Outros testes ou avaliação técnica <textarea name="other" rows="2" maxlength="1500"></textarea></label>
+</div></fieldset>
+<fieldset><legend>Histórico de contatos e decisões</legend>
+<ul id="history" class="history"></ul>
+<label>Nova anotação <textarea name="note" rows="2" maxlength="2000" placeholder="Ex. entrevista confirmada por telefone"></textarea></label>
+</fieldset>
+<p class="feedback" id="formFeedback" role="status"></p>
+<div class="actions"><button type="button" class="danger" id="remove">Excluir</button><button type="button" id="cancel">Cancelar</button><button class="primary" type="submit">Salvar candidato</button></div>
+</form></dialog>
+<dialog id="moduleEditor" aria-labelledby="moduleTitle">
+<form id="moduleForm">
+<h2 id="moduleTitle"></h2>
+<fieldset id="staffFields"><legend>Acompanhamento</legend><div class="grid">
+<label>Funcionário<input name="employee" required maxlength="160" list="staffNames"></label><datalist id="staffNames"></datalist>
+<label>Setor<input name="department" maxlength="120" list="staffDepartments"></label><datalist id="staffDepartments"></datalist>
+<label>Data de referência<input type="date" name="week" required></label>
+<label>Responsável pelo acompanhamento<input name="reviewer" maxlength="160"></label>
+<label class="wide">Entregas e pontos positivos<textarea name="progress" rows="2" maxlength="2000"></textarea></label>
+<label class="wide">Dificuldades ou apoio necessário<textarea name="support" rows="2" maxlength="2000"></textarea></label>
+<label class="wide">Feedback e combinados<textarea name="feedback" rows="2" maxlength="2000"></textarea></label>
+</div></fieldset>
+<fieldset id="climateFields"><legend>Pesquisa de clima</legend><div class="grid">
+<p id="actionCompanyLabel" class="wide muted"></p>
+<label>Ciclo<input name="cycle" required maxlength="100" placeholder="Ex. 2026"></label>
+<label>Tema<input name="theme" required maxlength="160" placeholder="Ex. Comunicação com a liderança"></label>
+<label>Responsável pela ação<input name="owner" maxlength="160"></label>
+</div></fieldset>
+<div class="grid">
+<label class="wide">Próxima ação<textarea name="nextAction" rows="2" maxlength="1500"></textarea></label>
+<label>Prazo<input type="date" name="deadline"></label>
+<label>Situação<select name="status"></select></label>
+</div>
+<p id="moduleFormFeedback" role="status" class="feedback"></p>
+<div class="actions"><button type="button" class="danger" id="moduleRemove">Excluir</button><button type="button" id="moduleCancel">Cancelar</button><button type="submit" class="primary">Salvar</button></div>
+</form>
+</dialog>
+<dialog id="healthEditor" aria-labelledby="healthEditorTitle">
+<form id="healthForm">
+<h2 id="healthEditorTitle">Sessão de acolhimento</h2>
+<div class="grid">
+<label>Colaborador <input name="employee" maxlength="160" required></label>
+<label>Data da sessão <input name="date" type="date" required></label>
+<label class="wide">Profissional responsável e registro profissional <input name="professional" maxlength="160" required></label>
+<label class="wide">Condições no momento do acolhimento e demanda <textarea name="presentation" rows="3" maxlength="4000" required></textarea></label>
+<label class="wide">Intervenções e evolução <textarea name="interventions" rows="3" maxlength="4000"></textarea></label>
+<label class="wide">Encaminhamentos e próximos passos <textarea name="followup" rows="2" maxlength="4000"></textarea></label>
+</div>
+<p id="healthFeedback" class="feedback" role="status"></p>
+<div class="actions"><button id="healthCancel" type="button">Cancelar</button><button class="primary" type="submit">Salvar sessão</button></div>
+</form>
+</dialog>
+<dialog id="trainingEditor" aria-labelledby="trainingTitle">
+<form id="trainingForm">
+<h2 id="trainingTitle">Acompanhamento de desenvolvimento</h2>
+<div class="grid">
+<label>Data <input name="date" type="date" required></label>
+<label>Formato <select name="format" required><option>Individual</option><option>Grupo</option></select></label>
+<label>Colaborador ou grupo <input name="person" type="text" maxlength="180" required></label>
+<label>Cargo ou área <input name="role" type="text" maxlength="180" required></label>
+<label>Gestor ou participantes da conversa <input name="interlocutor" type="text" maxlength="180"></label>
+<label class="wide">Relato da conversa <textarea name="notes" rows="3" maxlength="5000" required></textarea></label>
+<label class="wide">Combinados e próximos passos <textarea name="agreements" rows="3" maxlength="5000"></textarea></label>
+<label>Responsável pelo acompanhamento <input name="owner" type="text" maxlength="180"></label>
+<label>Data da revisão <input name="review" type="date"></label>
+</div>
+<p id="trainingFeedback" class="feedback" role="status"></p>
+<div class="actions">
+<button type="button" class="danger" id="trainingRemove">Excluir</button>
+<button type="button" id="trainingCancel">Cancelar</button>
+<button type="button" id="trainingReport" hidden>Gerar relatório</button>
+<button class="primary" type="submit">Salvar</button>
+</div>
+</form>
+</dialog>
+<dialog id="minutesEditor" aria-labelledby="minutesTitle">
+<form id="minutesForm">
+<h2 id="minutesTitle">Ata de reunião</h2>
+<div class="grid">
+<label>Título da reunião <input name="title" type="text" maxlength="180" required></label>
+<label>Data <input name="date" type="date" required></label>
+<label>Horário de início <input name="time" type="time"></label>
+<label>Horário de encerramento <input name="end" type="time"></label>
+<label>Local ou formato <input name="location" type="text" maxlength="180"></label>
+<label>Quem conduziu <input name="chair" type="text" maxlength="180"></label>
+<label>Responsável pela ata <input name="author" type="text" maxlength="180" required></label>
+<label class="wide">Participantes e funções <textarea name="attendees" rows="3" maxlength="5000" required></textarea></label>
+<label class="wide">Pauta <textarea name="agenda" rows="3" maxlength="5000" required></textarea></label>
+<label class="wide">Resumo das discussões <textarea name="discussion" rows="3" maxlength="5000"></textarea></label>
+<label class="wide">Decisões e deliberações <textarea name="decisions" rows="3" maxlength="5000"></textarea></label>
+<label class="wide">Encaminhamentos, responsáveis e prazos <textarea name="actions" rows="3" maxlength="5000"></textarea></label>
+<label>Próxima reunião <input name="next" type="date"></label>
+<label class="wide">Aprovação e assinaturas <textarea name="approval" rows="3" maxlength="5000"></textarea></label>
+</div>
+<p id="minutesFeedback" class="feedback" role="status"></p>
+<div class="actions">
+<button type="button" class="danger" id="minutesRemove">Excluir</button>
+<button type="button" id="minutesCancel">Cancelar</button>
+<button type="button" id="minutesReport" hidden>Emitir ata</button>
+<button class="primary" type="submit">Salvar</button>
+</div>
+</form>
+</dialog>
+<dialog id="reportEditor" aria-labelledby="reportTitle">
+<article id="reportBody"></article>
+<div class="actions"><button id="reportClose">Fechar</button><button id="reportPrint" class="primary">Imprimir / salvar PDF</button></div>
+</dialog>
+<script>
+'use strict';
+const key = 'tadsson-rh-v1:' + location.pathname.replace(/\/index\.html$/, '/');
+const stages = ['Recebido', 'Chamado', 'Entrevista', 'Em avaliação', 'Banco de talentos', 'Contratado', 'Não contratado', 'Desistiu'];
+const closed = ['Contratado', 'Não contratado', 'Desistiu'];
+const fields = ['name', 'job', 'phone', 'owner', 'called', 'interview', 'stage', 'followup', 'action', 'reason', 'ac', 'beta', 'bfp', 'other'];
+const companyName = value => value.trim().replace(/\s+/g, ' ').normalize('NFC');
+const companyKey = value => {
+  const name = companyName(value).toLocaleLowerCase('pt-BR');
+  return name === 'tadsson off road' ? 'tadsson' : name;
+};
+const isRemovedCompany = name => companyKey(name) === 'arno';
+const initialCompanies = ['NEAR', 'Tadsson', 'Harmonik', 'Even Faster', 'Ecossis', 'GNU'];
+let activeCompany = '';
+let activeModule = 'candidates';
+let directoryOpen = false;
+const belongsToCompany = (item, company) => companyKey(item.company) === companyKey(company);
+const unassignedCompany = 'Sem empresa definida';
+const byId = id => document.getElementById(id);
+const form = byId('candidateForm');
+const editor = byId('editor');
+const field = name => form.elements.namedItem(name);
+let records = [];
+let selected = null;
+let readFailed = false;
+
+function decode(raw) {
+  const data = JSON.parse(raw);
+  if (data.version !== 1 || !Array.isArray(data.records)) throw new Error('Formato inválido.');
+  const ids = new Set();
+  return data.records.map(record => {
+    if (!record || typeof record.id !== 'string' || !record.id || ids.has(record.id) ||
+        !fields.every(name => typeof record[name] === 'string') ||
+        (record.company !== undefined && typeof record.company !== 'string') ||
+        !record.name.trim() || !record.job.trim() || !stages.includes(record.stage) ||
+        !Array.isArray(record.history) ||
+        !record.history.every(item => item && typeof item.text === 'string' && Number.isFinite(Date.parse(item.date)))) {
+      throw new Error('Ficha inválida no backup.');
+    }
+    for (const name of ['called', 'interview', 'followup']) {
+      const date = record[name];
+      if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)) {
+        throw new Error('Data inválida no backup.');
+      }
+    }
+    ids.add(record.id);
+    return {
+      id: record.id,
+      ...Object.fromEntries(fields.map(name => [name, record[name]])),
+      company: companyName(record.company ?? ''),
+      history: record.history.map(({date, text}) => ({date, text}))
+    };
+  });
+}
+
+function commit(next) {
+  if (readFailed) throw new Error('Os dados anteriores não puderam ser lidos. Use a importação de um backup válido para recuperar o sistema.');
+  localStorage.setItem(key, JSON.stringify({version: 1, records: next}));
+  records = next;
+  render();
+}
+
+const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const displayDate = value => value ? value.split('-').reverse().join('/') : '—';
+const currentDate = () => new Date().toLocaleDateString('sv-SE');
+const isActive = record => !closed.includes(record.stage) && record.stage !== 'Banco de talentos';
+const isDue = (record, today) => !closed.includes(record.stage) && record.followup && record.followup <= today;
+
+function setOptions(select, values, placeholder) {
+  const previous = select.value;
+  select.replaceChildren();
+  if (placeholder) select.add(new Option(placeholder, ''));
+  values.forEach(value => select.add(new Option(value, value)));
+  if (values.includes(previous)) select.value = previous;
+}
+
+function companyNames() {
+  const names = new Map();
+  const entries = [...initialCompanies, ...modules.companies, ...records.map(item => item.company),
+    ...modules.surveys.map(item => item.company), ...modules.actions.map(item => item.company), ...modules.staff.map(item => item.company),
+    ...modules.training.map(item => item.company), ...modules.minutes.map(item => item.company)];
+  for (const company of entries) {
+    if (company && !isRemovedCompany(company) && !names.has(companyKey(company))) names.set(companyKey(company), company);
+  }
+  return names;
+}
+
+function render() {
+  const today = currentDate();
+  const names = companyNames();
+  const scopedRecords = records.filter(record => belongsToCompany(record, activeCompany));
+  byId('total').textContent = scopedRecords.length;
+  byId('active').textContent = scopedRecords.filter(isActive).length;
+  byId('due').textContent = scopedRecords.filter(record => isDue(record, today)).length;
+  byId('hired').textContent = scopedRecords.filter(record => record.stage === 'Contratado').length;
+  const jobs = [...new Set(scopedRecords.map(record => record.job))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
+  setOptions(byId('jobFilter'), jobs, 'Todas as vagas');
+  const query = normalize(byId('search').value.trim());
+  const job = byId('jobFilter').value;
+  const stage = byId('stageFilter').value;
+  const matches = scopedRecords.filter(record =>
+    (!job || record.job === job) && (!stage || record.stage === stage) &&
+    normalize([record.name, record.company, record.job, record.owner].join(' ')).includes(query)
+  ).sort((a,b) => b.called.localeCompare(a.called) || a.name.localeCompare(b.name, 'pt-BR'));
+  const body = byId('rows');
+  body.replaceChildren();
+  byId('count').textContent = matches.length + ' de ' + scopedRecords.length + ' candidaturas';
+  if (!matches.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = 8;
+    cell.className = 'empty muted';
+    cell.textContent = records.length ? 'Nenhum candidato corresponde aos filtros.' : 'Cadastre o primeiro candidato para começar.';
+  }
+  for (const record of matches) {
+    const row = body.insertRow();
+    row.insertCell().textContent = record.name;
+    row.insertCell().textContent = record.company ? names.get(companyKey(record.company)) : unassignedCompany;
+    row.insertCell().textContent = record.job;
+    row.insertCell().textContent = displayDate(record.called);
+    row.insertCell().textContent = displayDate(record.interview);
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = record.stage;
+    row.insertCell().append(badge);
+    const followup = row.insertCell();
+    followup.textContent = displayDate(record.followup);
+    if (isDue(record, today)) followup.className = 'overdue';
+    const button = document.createElement('button');
+    button.textContent = 'Abrir';
+    button.setAttribute('aria-label', 'Abrir ficha de ' + record.name);
+    button.addEventListener('click', () => openEditor(record));
+    row.insertCell().append(button);
+  }
+}
+
+function updateReason() {
+  field('reason').required = ['Não contratado', 'Desistiu'].includes(field('stage').value);
+  byId('reasonLabel').firstChild.textContent = field('reason').required ? 'Motivo do encerramento (obrigatório) ' : 'Motivo do encerramento ';
+}
+
+function openEditor(record) {
+  selected = record || null;
+  form.reset();
+  fields.forEach(name => { field(name).value = record?.[name] ?? (name === 'stage' ? stages[0] : ''); });
+  field('company').value = activeCompany;
+  updateJobSuggestions();
+  byId('editorTitle').textContent = record ? 'Ficha do candidato' : 'Novo candidato';
+  byId('remove').hidden = !record;
+  byId('formFeedback').textContent = '';
+  const history = byId('history');
+  history.replaceChildren();
+  for (const entry of [...(record?.history ?? [])].reverse()) {
+    const line = document.createElement('li');
+    line.textContent = new Date(entry.date).toLocaleString('pt-BR') + ' — ' + entry.text;
+    history.append(line);
+  }
+  history.hidden = !history.children.length;
+  updateReason();
+  editor.showModal();
+  field('name').focus();
+}
+
+function updateJobSuggestions() {
+  const company = companyKey(field('company').value);
+  const jobs = [...new Set(records.filter(record => companyKey(record.company) === company).map(record => record.job))];
+  jobs.sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  byId('jobs').replaceChildren(...jobs.map(job => new Option(job, job)));
+}
+
+try {
+  const stored = localStorage.getItem(key);
+  if (stored) records = decode(stored);
+} catch {
+  readFailed = true;
+  byId('feedback').textContent = 'Não foi possível ler os dados locais.';
+}
+
+setOptions(field('stage'), stages);
+setOptions(byId('stageFilter'), stages, 'Todas as etapas');
+
+byId('new').addEventListener('click', () => openEditor());
+byId('search').addEventListener('input', render);
+for (const id of ['jobFilter', 'stageFilter']) byId(id).addEventListener('change', render);
+byId('cancel').addEventListener('click', () => editor.close());
+field('stage').addEventListener('change', updateReason);
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const values = Object.fromEntries(fields.map(name => [name, field(name).value.trim()]));
+  values.company = activeCompany;
+  if (!values.name || !values.company || !values.job || (field('reason').required && !values.reason)) {
+    byId('formFeedback').textContent = 'Preencha nome, empresa, vaga e o motivo quando obrigatório.';
+    return;
+  }
+  const history = [...(selected?.history ?? [])];
+  const date = new Date().toISOString();
+  if (!selected) history.push({date, text: 'Candidatura cadastrada · ' + values.stage});
+  else if (selected.stage !== values.stage) history.push({date, text: selected.stage + ' → ' + values.stage});
+  const note = field('note').value.trim();
+  if (note) history.push({date, text: note});
+  try {
+    const id = selected?.id ?? crypto.randomUUID();
+    const record = {...values, id, history};
+    commit(selected ? records.map(item => item.id === id ? record : item) : [...records, record]);
+    editor.close();
+    byId('feedback').textContent = 'Candidatura salva.';
+  } catch (error) {
+    byId('formFeedback').textContent = 'Não foi possível salvar. ' + error.message;
+  }
+});
+
+byId('remove').addEventListener('click', () => {
+  if (!selected || !confirm('Excluir esta candidatura e seu histórico?')) return;
+  try {
+    commit(records.filter(item => item.id !== selected.id));
+    editor.close();
+    byId('feedback').textContent = 'Candidatura excluída.';
+  } catch (error) {
+    byId('formFeedback').textContent = 'Não foi possível excluir. ' + error.message;
+  }
+});
+
+byId('export').addEventListener('click', () => {
+  if (readFailed || moduleReadFailed) {
+    byId('feedback').textContent = 'Há dados locais indisponíveis para exportação.';
+    return;
+  }
+  const content = JSON.stringify({version: 1, records, modules}, null, 2);
+  downloadBlob(content, 'near-rh-' + currentDate() + '.json');
+});
+
+function downloadBlob(content, filename) {
+  const url = URL.createObjectURL(new Blob([content], {type:'application/json'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const backup = byId('backup');
+byId('import').addEventListener('click', () => backup.click());
+backup.addEventListener('change', async () => {
+  const file = backup.files[0];
+  backup.value = '';
+  if (!file) return;
+  try {
+    const raw = await file.text();
+    const imported = decode(raw);
+    const payload = JSON.parse(raw);
+    const importedModules = payload.modules === undefined ? null : decodeModules(payload.modules);
+    const merged = new Map(records.map(record => [record.id, record]));
+    let added = 0;
+    for (const record of imported) {
+      if (!merged.has(record.id)) {
+        merged.set(record.id, record);
+        added++;
+      }
+    }
+    if (readFailed) {
+      if (!confirm('Recuperar os dados locais usando este backup?')) return;
+      localStorage.setItem(key, JSON.stringify({version: 1, records: imported}));
+      readFailed = false;
+      records = imported;
+      render();
+    } else if (added) {
+      commit([...merged.values()]);
+    }
+    let summary = added + ' fichas importadas. ' + (imported.length - added) + ' já existiam e foram preservadas.';
+    if (importedModules) {
+      const merge = (existing, incoming) => {
+        const existingIds = new Set(existing.map(item => item.id));
+        return [...existing, ...incoming.filter(item => !existingIds.has(item.id))];
+      };
+      try {
+        saveModules({
+          staff: merge(modules.staff, importedModules.staff),
+          training: merge(modules.training, importedModules.training),
+          minutes: merge(modules.minutes, importedModules.minutes),
+          actions: merge(modules.actions, importedModules.actions),
+          companies: [...new Set([...modules.companies, ...importedModules.companies])],
+          surveys: [...modules.surveys, ...importedModules.surveys.filter(incoming =>
+            !modules.surveys.some(existing => belongsToCompany(existing, incoming.company) && existing.year === incoming.year))]
+        });
+        summary += ' Backup de acompanhamento e clima importado, com prioridade para os dados locais.';
+      } catch (error) {
+        summary += ' Falha ao restaurar acompanhamento e clima. ' + error.message;
+      }
+    }
+    byId('feedback').textContent = summary;
+  } catch (error) {
+    byId('feedback').textContent = 'Não foi possível importar. ' + error.message;
+  }
+});
+
+window.addEventListener('storage', event => {
+  if (event.key !== key && event.key !== null) return;
+  if (editor.open) editor.close();
+  try {
+    records = event.newValue ? decode(event.newValue) : [];
+    readFailed = false;
+    renderWorkspace();
+    byId('feedback').textContent = 'Dados atualizados por outra aba.';
+  } catch {
+    readFailed = true;
+    byId('feedback').textContent = 'Não foi possível ler os dados atualizados.';
+  }
+});
+const moduleKey = key + ':modules';
+const emptyModules = () => ({staff: [], actions: [], surveys: [], companies: [], training: [], minutes: []});
+let modules = emptyModules();
+let moduleReadFailed = false;
+const moduleForm = byId('moduleForm');
+const moduleEditor = byId('moduleEditor');
+const modField = name => moduleForm.elements.namedItem(name);
+const statuses = ['Pendente', 'Em andamento', 'Concluído'];
+const staffFields = ['employee', 'department', 'week', 'reviewer', 'progress', 'support', 'feedback'];
+const climateFields = ['cycle', 'theme', 'owner'];
+const commonFields = ['nextAction', 'deadline', 'status'];
+const climateQuestions = [["Você sente orgulho em trabalhar na empresa?", "Orgulho em trabalhar na empresa", ["Sim", "Não"]], ["Você gosta da atividade que faz?", "Satisfação com a atividade", ["Sim", "Não"]], ["Levando tudo em consideração, seu grau de satisfação de trabalhar na empresa é:", "Satisfação geral", ["Muito satisfeito", "Satisfeito", "Insatisfeito", "Muito insatisfeito", "Neutro"]], ["Você considera o clima no trabalho: ", "Clima de trabalho", ["Muito bom", "Bom", "Razoável", "Ruim", "Muito ruim"]], ["Com relação ao comprometimento da equipe com o trabalho, você considera", "Comprometimento da equipe", ["Muito comprometido", "Comprometido", "Pouco comprometido", "Descomprometido"]], ["Você sente que seu líder te da o apoio necessário para a realização de suas tarefas?", "Apoio da liderança", ["Sim", "Não", "Às vezes"]], ["Como é a sua relação com sua equipe? ", "Relação com a equipe", ["Muito boa", "Boa", "Razoável", "Ruim", "Muito ruim"]], ["Sobre os benefícios que a empresa fornece a seus colaboradores você está: ", "Satisfação com os benefícios", ["Muito satisfeito", "Satisfeito", "Insatisfeito", "Muito insatisfeito", "Neutro"]], ["Você tem interesse de participar de treinamentos e dinâmicas de grupo?", "Interesse em treinamentos", ["Sim", "Não", "Não sei"]]];
+
+const trainingFields = ['date', 'format', 'person', 'role', 'interlocutor', 'notes', 'agreements', 'owner', 'review'];
+const minutesFields = ['title', 'date', 'time', 'end', 'location', 'chair', 'author', 'attendees', 'agenda',
+  'discussion', 'decisions', 'actions', 'next', 'approval'];
+const journalFields = {training: trainingFields, minutes: minutesFields};
+
+function validJournal(mode, item) {
+  if (!item || typeof item.id !== 'string' || !item.id || typeof item.company !== 'string' || !companyName(item.company) ||
+      !journalFields[mode].every(name => typeof item[name] === 'string') || !validModuleDate(item.date)) return false;
+  if (mode === 'training') {
+    return ['Individual', 'Grupo'].includes(item.format) && item.person.trim() && item.role.trim() &&
+      item.notes.trim() && (!item.review || validModuleDate(item.review));
+  }
+  const validTime = time => !time || /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
+  return item.title.trim() && item.author.trim() && item.attendees.trim() && item.agenda.trim() &&
+    (!item.next || validModuleDate(item.next)) && validTime(item.time) && validTime(item.end);
+}
+
+function decodeJournal(mode, list) {
+  if (!Array.isArray(list) || list.some(item => !validJournal(mode, item)) ||
+      new Set(list.map(item => item.id)).size !== list.length) throw new Error('Registro de RH inválido.');
+  return list.map(item => Object.fromEntries(['id', 'company', ...journalFields[mode]].map(name => [name, item[name]])));
+}
+
+function decodeModules(data) {
+  if (!data || !Array.isArray(data.staff) || !Array.isArray(data.actions)) throw new Error('Backup de RH inválido.');
+  for (const [list, names] of [[data.staff, staffFields], [data.actions, climateFields]]) {
+    const ids = new Set();
+    for (const item of list) {
+      if (!item || typeof item.id !== 'string' || !item.id || ids.has(item.id) ||
+          ![...names, ...commonFields].every(name => typeof item[name] === 'string') ||
+          !statuses.includes(item.status) ||
+          (item.company !== undefined && typeof item.company !== 'string') ||
+          (item.source !== undefined && typeof item.source !== 'string') ||
+          (list === data.staff && (!item.employee.trim() || !validModuleDate(item.week) || weekStart(item.week) !== item.week)) ||
+          (list === data.actions && (!item.cycle.trim() || !item.theme.trim() || !item.nextAction.trim())) ||
+          (item.deadline && !validModuleDate(item.deadline))) throw new Error('Registro de RH inválido.');
+      ids.add(item.id);
+    }
+  }
+  const surveys = data.surveys ?? (data.climate ? [{...data.climate, company: '', year: ''}] : []);
+  const companies = data.companies ?? [];
+  if (!Array.isArray(companies) || companies.some(name => typeof name !== 'string' || !companyName(name) || name.length > 150) ||
+      !Array.isArray(surveys) || surveys.some(survey => !survey || typeof survey.company !== 'string' ||
+        typeof survey.year !== 'string' || (survey.year && !validYear(survey.year)) || !validClimate(survey)) ||
+      new Set(surveys.map(survey => companyKey(survey.company) + ':' + survey.year)).size !== surveys.length) {
+    throw new Error('Indicadores de clima inválidos.');
+  }
+  const project = (list, names) => list.map(item => ({
+    ...Object.fromEntries(['id', ...names, ...commonFields].map(name => [name, item[name]])),
+    company: companyName(item.company ?? ''), ...(item.source ? {source: item.source} : {})
+  }));
+  return {
+    staff: project(data.staff, staffFields),
+    actions: project(data.actions, climateFields),
+    surveys: surveys.map(({company, year, total, groups, aggregateTable}) =>
+      ({company: companyName(company), year, total, groups, aggregateTable: aggregateTable === true})),
+    companies: companies.map(companyName),
+    training: decodeJournal('training', data.training ?? []),
+    minutes: decodeJournal('minutes', data.minutes ?? [])
+  };
+}
+
+function validYear(value) {
+  return /^\d{4}$/.test(value) && Number(value) >= 1900 && Number(value) <= 2100;
+}
+
+function validClimate(climate) {
+  return Number.isSafeInteger(climate.total) && climate.total > 0 && Array.isArray(climate.groups) &&
+    climate.groups.length === climateQuestions.length &&
+    climate.groups.every((group, index) => Array.isArray(group) &&
+      group.every(item => Array.isArray(item) && [...climateQuestions[index][2], 'Outra opção'].includes(item[0]) &&
+        Number.isSafeInteger(item[1]) && item[1] > 0) &&
+      new Set(group.map(item => item[0])).size === group.length &&
+      group.reduce((sum, item) => sum + item[1], 0) <= climate.total);
+}
+
+try {
+  const raw = localStorage.getItem(moduleKey);
+  if (raw) modules = decodeModules(JSON.parse(raw));
+} catch {
+  moduleReadFailed = true;
+}
+
+function saveModules(next) {
+  localStorage.setItem(moduleKey, JSON.stringify(next));
+  modules = next;
+  moduleReadFailed = false;
+  renderWorkspace();
+}
+
+function reportModule(message) {
+  byId('moduleFeedback').textContent = message;
+}
+
+function showWorkspace() {
+  const hasCompany = Boolean(activeCompany);
+  byId('moduleNav').hidden = !hasCompany || directoryOpen;
+  byId('workspaceEmpty').hidden = hasCompany || directoryOpen;
+  byId('companyDirectory').hidden = !directoryOpen;
+  for (const button of document.querySelectorAll('[data-module]')) {
+    const active = button.dataset.module === activeModule;
+    button.classList.toggle('primary', active);
+    button.setAttribute('aria-pressed', String(active));
+    byId(button.dataset.module).hidden = !hasCompany || directoryOpen || !active;
+  }
+  byId('moduleFeedback').hidden = !directoryOpen && (!hasCompany || activeModule === 'candidates');
+}
+
+function renderWorkspace() {
+  const names = [...companyNames().values()];
+  const picker = byId('workspaceCompany');
+  setOptions(picker, names, 'Selecione uma empresa');
+  picker.value = activeCompany;
+  setOptions(byId('legacyDestination'), names, 'Selecione a empresa');
+  const entries = names.map(name => {
+    const item = document.createElement('li');
+    item.textContent = name;
+    return item;
+  });
+  byId('companyList').replaceChildren(...entries);
+  const legacy = [...records, ...modules.staff, ...modules.actions, ...modules.surveys].some(item => !item.company);
+  byId('legacyYear').closest('label').hidden = !modules.surveys.some(item => !item.company);
+  byId('assignLegacy').hidden = !directoryOpen || !legacy;
+  showWorkspace();
+  render();
+  renderModules();
+  renderHealth();
+  renderJournals();
+}
+
+for (const button of document.querySelectorAll('[data-module]')) {
+  button.addEventListener('click', () => {
+    if (activeModule === 'health' && button.dataset.module !== 'health') lockVault();
+    activeModule = button.dataset.module;
+    showWorkspace();
+    reportModule(moduleReadFailed ? 'Não foi possível ler os registros de RH. Restaure um backup válido na aba R&S.' : '');
+  });
+}
+byId('workspaceCompany').addEventListener('change', event => {
+  lockVault();
+  activeCompany = event.target.value;
+  directoryOpen = false;
+  byId('jobFilter').value = '';
+  byId('climateYear').value = '';
+  byId('importYear').value = '';
+  byId('feedback').textContent = '';
+  reportModule('');
+  renderWorkspace();
+});
+byId('manageCompanies').addEventListener('click', () => {
+  lockVault();
+  directoryOpen = true;
+  reportModule('');
+  renderWorkspace();
+});
+byId('closeCompanies').addEventListener('click', () => {
+  directoryOpen = false;
+  reportModule('');
+  renderWorkspace();
+});
+byId('companyForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = byId('companyName');
+  const name = companyName(input.value);
+  try {
+    if (moduleReadFailed) throw new Error('Restaure um backup válido antes de cadastrar.');
+    if (!name) throw new Error('Informe o nome da empresa.');
+    if (isRemovedCompany(name)) throw new Error('A Arno foi retirada da lista de empresas.');
+    if (companyNames().has(companyKey(name))) throw new Error('Esta empresa já está cadastrada.');
+    saveModules({...modules, companies: [...modules.companies, name]});
+    input.value = '';
+    reportModule(name + ' cadastrada.');
+  } catch (error) {
+    reportModule(error.message);
+  }
+});
+byId('assignLegacy').addEventListener('submit', event => {
+  event.preventDefault();
+  const company = byId('legacyDestination').value;
+  const year = byId('legacyYear').value;
+  if (!company || (year && !validYear(year)) || !confirm('Vincular todos os registros antigos sem empresa a ' + company + '?')) return;
+  try {
+    if (readFailed || moduleReadFailed) throw new Error('Restaure um backup válido antes de vincular.');
+    if (modules.surveys.some(item => !item.company && modules.surveys.some(existing =>
+      belongsToCompany(existing, company) && existing.year === (item.year || year)))) {
+      throw new Error('Já existe uma pesquisa com o mesmo ano nesta empresa.');
+    }
+    const assign = list => list.map(item => item.company ? item : {...item, company});
+    const surveys = modules.surveys.map(item => item.company ? item : {...item, company, year: item.year || year});
+    const actions = modules.actions.map(item => item.company ? item : {...item, company, cycle: validYear(item.cycle) ? item.cycle : year || item.cycle});
+    const previousSurvey = surveys.find((item, index) => !modules.surveys[index].company && item.year);
+    const suggestions = previousSurvey ? suggestActions(previousSurvey, actions) : [];
+    saveModules({...modules, staff: assign(modules.staff), actions: [...actions, ...suggestions], surveys});
+    if (records.some(item => !item.company)) commit(assign(records));
+    renderWorkspace();
+    reportModule('Registros anteriores vinculados a ' + company + '.');
+  } catch (error) {
+    reportModule(error.message);
+  }
+});
+
+function validModuleDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value;
+}
+
+function weekStart(value) {
+  if (!validModuleDate(value)) return '';
+  const date = new Date(value + 'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  return date.toISOString().slice(0, 10);
+}
+
+function addModuleRows(id, list, rowValues, emptyMessage, mode) {
+  const body = byId(id);
+  body.replaceChildren();
+  if (!list.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = 7;
+    cell.className = 'empty muted';
+    cell.textContent = emptyMessage;
+    return;
+  }
+  for (const item of list) {
+    const row = body.insertRow();
+    for (const value of rowValues(item)) row.insertCell().textContent = value || '—';
+    const button = document.createElement('button');
+    button.textContent = 'Abrir';
+    button.addEventListener('click', () => openModule(mode, item));
+    row.insertCell().append(button);
+  }
+}
+
+function renderModules() {
+  const week = weekStart(byId('staffWeek').value);
+  const query = normalize(byId('staffSearch').value.trim());
+  const status = byId('staffStatusFilter').value;
+  const staffForCompany = modules.staff.filter(item => belongsToCompany(item, activeCompany));
+  const staff = staffForCompany.filter(item => (!week || item.week === week) &&
+    (!status || item.status === status) && normalize(item.employee + ' ' + item.department).includes(query))
+    .sort((a, b) => b.week.localeCompare(a.week) || a.employee.localeCompare(b.employee, 'pt-BR'));
+  addModuleRows('staffRows', staff, item => [
+    displayDate(item.week), item.employee, item.department, item.nextAction, displayDate(item.deadline), item.status
+  ], 'Nenhum acompanhamento para os filtros selecionados.', 'staff');
+  const surveys = modules.surveys.filter(item => belongsToCompany(item, activeCompany));
+  const yearSelect = byId('climateYear');
+  const years = [...new Set(surveys.map(item => item.year).filter(Boolean)
+    .concat(modules.actions.filter(item => belongsToCompany(item, activeCompany)).map(item => item.cycle).filter(validYear)))].sort().reverse();
+  const previous = yearSelect.value;
+  yearSelect.replaceChildren(...years.map(year => new Option(year, year)));
+  if (surveys.some(item => !item.year) || modules.actions.some(item => belongsToCompany(item, activeCompany) && !validYear(item.cycle))) yearSelect.add(new Option('Pesquisa anterior · ano a definir', 'legacy'));
+  if (!yearSelect.options.length) yearSelect.add(new Option('Nenhuma pesquisa', ''));
+  if ([...yearSelect.options].some(option => option.value === previous)) yearSelect.value = previous;
+  const climate = surveys.find(item => item.year === (yearSelect.value === 'legacy' ? '' : yearSelect.value));
+  byId('climateReport').disabled = !climate;
+  const actions = modules.actions.filter(item => belongsToCompany(item, activeCompany) &&
+    (!yearSelect.value || (yearSelect.value === 'legacy' ? !validYear(item.cycle) : item.cycle === yearSelect.value)));
+  addModuleRows('climateActions', actions, item => [
+    item.cycle, item.theme, item.nextAction, item.owner, displayDate(item.deadline), item.status
+  ], 'Importe a pesquisa para receber sugestões ou cadastre uma ação.', 'actions');
+
+  for (const [id, property] of [['staffNames', 'employee'], ['staffDepartments', 'department']]) {
+    const values = [...new Set(staffForCompany.map(item => item[property]).filter(Boolean))].sort();
+    byId(id).replaceChildren(...values.map(value => new Option(value, value)));
+  }
+  const summary = byId('climateSummary');
+  summary.replaceChildren();
+  if (!climate) {
+    const empty = document.createElement('p');
+    empty.className = 'board empty muted';
+    empty.textContent = 'Importe a planilha para visualizar os indicadores.';
+    summary.append(empty);
+    return;
+  }
+  const heading = document.createElement('h3');
+  heading.textContent = climate.aggregateTable ? 'Maior base por pergunta: ' + climate.total : climate.total + ' respostas na pesquisa';
+  const grid = document.createElement('div');
+  grid.className = 'climate-grid';
+  summary.append(heading, grid);
+  climate.groups.forEach((group, index) => {
+    const section = document.createElement('section');
+    section.className = 'board';
+    const label = document.createElement('h4');
+    label.textContent = climateQuestions[index][1];
+    section.append(label);
+    const base = group.reduce((sum, item) => sum + item[1], 0);
+    const count = document.createElement('small');
+    count.textContent = base ? 'Base de ' + base + ' respostas' : 'Sem respostas nesta pergunta';
+    section.append(count);
+    for (const [answer, n] of group) {
+      const line = document.createElement('div');
+      line.className = 'climate-result';
+      const text = document.createElement('span');
+      const pct = n / base;
+      text.textContent = answer + ' · ' + n + ' (' + pct.toLocaleString('pt-BR', {style:'percent', maximumFractionDigits:1}) + ')';
+      const meter = document.createElement('progress');
+      meter.max = base;
+      meter.value = n;
+      meter.setAttribute('aria-label', answer);
+      line.append(text, meter);
+      section.append(line);
+    }
+    grid.append(section);
+  });
+}
+
+let moduleMode = 'staff';
+let moduleSelected = null;
+
+function openModule(mode, item = null) {
+  moduleMode = mode;
+  moduleSelected = item;
+  moduleForm.reset();
+  const staffMode = mode === 'staff';
+  for (const [id, enabled] of [['staffFields', staffMode], ['climateFields', !staffMode]]) {
+    byId(id).hidden = !enabled;
+    byId(id).disabled = !enabled;
+  }
+  const names = [...(staffMode ? staffFields : climateFields), ...commonFields];
+  for (const name of names) modField(name).value = item?.[name] ?? '';
+  if (!item) {
+    modField('status').value = statuses[0];
+    if (staffMode) modField('week').value = weekStart(byId('staffWeek').value || currentDate());
+    else modField('cycle').value = validYear(byId('climateYear').value) ? byId('climateYear').value : currentDate().slice(0, 4);
+  }
+  modField('nextAction').required = !staffMode;
+  byId('actionCompanyLabel').textContent = activeCompany;
+  byId('moduleTitle').textContent = staffMode ? 'Acompanhamento do Colaborador' : 'Ação da pesquisa de clima';
+  byId('moduleRemove').hidden = !item;
+  byId('moduleFormFeedback').textContent = '';
+  moduleEditor.showModal();
+}
+
+byId('staffWeek').value = weekStart(currentDate());
+setOptions(byId('staffStatusFilter'), statuses, 'Todas as situações');
+setOptions(modField('status'), statuses);
+byId('staffWeek').addEventListener('change', () => {
+  byId('staffWeek').value = weekStart(byId('staffWeek').value);
+  renderModules();
+});
+byId('staffSearch').addEventListener('input', renderModules);
+byId('staffStatusFilter').addEventListener('change', renderModules);
+byId('staffAll').addEventListener('click', () => {
+  byId('staffWeek').value = '';
+  renderModules();
+});
+byId('staffNew').addEventListener('click', () => openModule('staff'));
+byId('climateNew').addEventListener('click', () => openModule('actions'));
+byId('moduleCancel').addEventListener('click', () => moduleEditor.close());
+
+moduleForm.addEventListener('submit', event => {
+  event.preventDefault();
+  try {
+    if (moduleReadFailed) throw new Error('Restaure um backup válido para recuperar os registros de RH.');
+    const staffMode = moduleMode === 'staff';
+    const fields = [...(staffMode ? staffFields : climateFields), ...commonFields];
+    const item = {...moduleSelected, ...Object.fromEntries(fields.map(name => [name, modField(name).value.trim()])),
+      company: activeCompany};
+    if (staffMode) {
+      item.week = weekStart(item.week);
+      if (!item.employee || !item.week) throw new Error('Preencha funcionário e data de referência.');
+    } else if ((!validYear(item.cycle) && item.cycle !== moduleSelected?.cycle) || !item.theme || !item.nextAction) {
+      throw new Error('Preencha um ano válido no ciclo, o tema e a próxima ação.');
+    }
+    if (item.deadline && !validModuleDate(item.deadline)) throw new Error('Informe um prazo válido.');
+    item.id = moduleSelected?.id ?? crypto.randomUUID();
+    const list = modules[moduleMode];
+    saveModules({...modules, [moduleMode]: moduleSelected ?
+      list.map(entry => entry.id === item.id ? item : entry) : [...list, item]});
+    if (!staffMode && validYear(item.cycle)) {
+      byId('climateYear').value = item.cycle;
+      renderModules();
+    }
+    if (staffMode && byId('staffWeek').value && byId('staffWeek').value !== item.week) {
+      byId('staffWeek').value = item.week;
+      renderModules();
+    }
+    moduleEditor.close();
+    reportModule('Registro salvo.');
+  } catch (error) {
+    byId('moduleFormFeedback').textContent = error.message;
+  }
+});
+
+byId('moduleRemove').addEventListener('click', () => {
+  if (!moduleSelected || !confirm('Excluir este registro?')) return;
+  try {
+    if (moduleReadFailed) throw new Error('Restaure um backup válido para recuperar os registros de RH.');
+    saveModules({...modules, [moduleMode]: modules[moduleMode].filter(item => item.id !== moduleSelected.id)});
+    moduleEditor.close();
+    reportModule('Registro excluído.');
+  } catch (error) {
+    byId('moduleFormFeedback').textContent = error.message;
+  }
+});
+
+// XLSX stores XML documents in a ZIP archive. Read only the worksheet and its strings.
+async function readXlsx(file) {
+  if (file.size > 20_000_000) throw new Error('A planilha deve ter até 20 MB.');
+  const buffer = await file.arrayBuffer();
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  const decoder = new TextDecoder();
+  let end = view.byteLength - 22;
+  const floor = Math.max(0, end - 65535);
+  while (end >= floor && (view.getUint32(end, true) !== 0x06054b50 ||
+      end + 22 + view.getUint16(end + 20, true) !== view.byteLength)) end--;
+  if (end < floor) throw new Error('Selecione uma planilha XLSX válida.');
+
+  let cursor = view.getUint32(end + 16, true);
+  const totalEntries = view.getUint16(end + 10, true);
+  const entries = new Map();
+  for (let i = 0; i < totalEntries; i++) {
+    if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error('Estrutura da planilha inválida.');
+    const nameSize = view.getUint16(cursor + 28, true);
+    const name = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameSize));
+    entries.set(name, {
+      method: view.getUint16(cursor + 10, true),
+      size: view.getUint32(cursor + 20, true),
+      expanded: view.getUint32(cursor + 24, true),
+      offset: view.getUint32(cursor + 42, true)
+    });
+    cursor += 46 + nameSize + view.getUint16(cursor + 30, true) + view.getUint16(cursor + 32, true);
+  }
+
+  async function xml(path) {
+    const entry = entries.get(path);
+    if (!entry || entry.expanded > 30_000_000 || view.getUint32(entry.offset, true) !== 0x04034b50) {
+      throw new Error('Não foi possível ler os dados da planilha.');
+    }
+    const start = entry.offset + 30 + view.getUint16(entry.offset + 26, true) + view.getUint16(entry.offset + 28, true);
+    if (start + entry.size > bytes.length) throw new Error('Planilha incompleta.');
+    let contents = bytes.subarray(start, start + entry.size);
+    if (entry.method === 8) {
+      const stream = new Blob([contents]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      const reader = stream.getReader();
+      const chunks = [];
+      let length = 0;
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        length += value.length;
+        if (length > entry.expanded) {
+          await reader.cancel();
+          throw new Error('Tamanho da planilha inválido.');
+        }
+        chunks.push(value);
+      }
+      contents = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    } else if (entry.method !== 0) {
+      throw new Error('Compactação da planilha incompatível.');
+    }
+    const doc = new DOMParser().parseFromString(decoder.decode(contents), 'application/xml');
+    if (doc.querySelector('parsererror')) throw new Error('Dados da planilha inválidos.');
+    return doc;
+  }
+
+  const [book, relations, strings] = await Promise.all([
+    xml('xl/workbook.xml'), xml('xl/_rels/workbook.xml.rels'),
+    entries.has('xl/sharedStrings.xml') ? xml('xl/sharedStrings.xml') : null
+  ]);
+  const sheets = [...book.getElementsByTagNameNS('*', 'sheet')];
+  const sheet = sheets.find(item => item.getAttribute('name') === 'Form Responses 1') ?? sheets[0];
+  const relationshipId = [...(sheet?.attributes ?? [])].find(attribute => attribute.localName === 'id')?.value;
+  const relation = [...relations.getElementsByTagNameNS('*', 'Relationship')].find(item => item.getAttribute('Id') === relationshipId);
+  const target = relation?.getAttribute('Target');
+  if (!target) throw new Error('Aba de respostas ausente.');
+  const path = new URL(target, 'https://xlsx.invalid/xl/workbook.xml').pathname.slice(1);
+  const worksheet = await xml(path);
+  const richText = element => [...element.getElementsByTagNameNS('*', 't')].map(node => node.textContent).join('');
+  const shared = strings ? [...strings.getElementsByTagNameNS('*', 'si')].map(richText) : [];
+  return [...worksheet.getElementsByTagNameNS('*', 'row')].map(row => {
+    const result = {};
+    for (const cell of row.getElementsByTagNameNS('*', 'c')) {
+      const col = cell.getAttribute('r')?.match(/^[A-Z]+/)?.[0];
+      const type = cell.getAttribute('t');
+      const value = cell.getElementsByTagNameNS('*', 'v')[0]?.textContent ?? '';
+      if (col) result[col] = type === 's' ? shared[Number(value)] ?? '' : type === 'inlineStr' ? richText(cell) : value;
+    }
+    return result;
+  });
+}
+
+function summarizeClimate(rows) {
+  const headerKey = value => normalize(value).replace(/\s+/g, ' ').trim();
+  const headerIndex = rows.findIndex(row => Object.values(row).some(value => headerKey(value) === headerKey(climateQuestions[0][0])));
+  if (headerIndex < 0) throw new Error('O cabeçalho da pesquisa de clima não foi encontrado.');
+  const header = Object.entries(rows[headerIndex]);
+  const timestamp = header.find(([, label]) => ['timestamp', 'carimbo de data/hora'].includes(headerKey(label)))?.[0];
+  const columns = climateQuestions.map(([question]) => header.find(([, label]) => headerKey(label) === headerKey(question))?.[0]);
+  if (!timestamp || columns.some(col => !col)) throw new Error('Use a planilha de respostas do formulário de pesquisa de clima com as colunas originais.');
+  const responses = rows.slice(headerIndex + 1).filter(row => row[timestamp]?.trim());
+  if (!responses.length) throw new Error('A planilha ainda não tem respostas.');
+  return {
+    total: responses.length,
+    groups: columns.map((col, index) => {
+      const allowed = climateQuestions[index][2];
+      const counts = new Map();
+      for (const row of responses) {
+        const value = row[col]?.trim();
+        if (!value) continue;
+        const label = allowed.find(option => headerKey(option) === headerKey(value)) ?? 'Outra opção';
+        counts.set(label, (counts.get(label) || 0) + 1);
+      }
+      return [...counts].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'));
+    })
+  };
+}
+
+const actionGuides = [
+  [['Não'], 'Reconhecimento e integração', 'Crie um momento mensal para reconhecer contribuições concretas da equipe e testar uma melhoria sugerida pelos colaboradores.', 'RH e lideranças'],
+  [['Não'], 'Escuta sobre a atividade', 'Converse com a equipe sobre barreiras da rotina e teste um ajuste nas tarefas ou na divisão do trabalho por 30 dias.', 'Lideranças da área'],
+  [['Neutro', 'Insatisfeito', 'Muito insatisfeito'], 'Satisfação geral', 'Faça uma escuta sobre os fatores de insatisfação, defina uma melhoria viável e revise o resultado em 30 dias.', 'RH e gestão'],
+  [['Razoável', 'Ruim', 'Muito ruim'], 'Clima de trabalho', 'Faça uma roda de escuta sobre a rotina e combine duas mudanças de convivência ou organização com a equipe.', 'RH e lideranças'],
+  [['Pouco comprometido', 'Descomprometido'], 'Comprometimento da equipe', 'Defina entregas claras por setor e faça uma revisão semanal de prioridades, responsabilidades e obstáculos.', 'Lideranças da área'],
+  [['Às vezes', 'Não'], 'Apoio da liderança', 'Combine conversas quinzenais de 15 minutos para acompanhar dificuldades, alinhar prioridades e registrar combinados.', 'Lideranças'],
+  [['Regular', 'Ruim', 'Muito ruim'], 'Relação com a equipe', 'Facilite um encontro para combinar práticas de comunicação e cooperação e revisar o acordo em 30 dias.', 'RH e lideranças'],
+  [['Neutro', 'Insatisfeito', 'Muito insatisfeito'], 'Benefícios', 'Apresente os benefícios atuais e identifique com a equipe duas melhorias viáveis dentro do orçamento.', 'RH e administração'],
+  [['Sim'], 'Treinamentos e dinâmicas', 'Priorize com a equipe um tema e faça um treinamento piloto curto no horário de trabalho.', 'RH e lideranças']
+];
+
+function suggestActions(survey, existing) {
+  return survey.groups.flatMap((group, index) => {
+    const [answers, theme, action, owner] = actionGuides[index];
+    const base = group.reduce((sum, [, count]) => sum + count, 0);
+    const relevant = group.filter(([answer]) => answers.includes(answer));
+    const count = relevant.reduce((sum, [, value]) => sum + value, 0);
+    if (!count) return [];
+    return [{index, theme, action, owner, base, count, evidence: relevant.map(([answer]) => answer).join(', ')}];
+  }).sort((a, b) => (a.index === 8) - (b.index === 8) || b.count / b.base - a.count / a.base)
+    .slice(0, 3)
+    .filter(({index, theme}) => !existing.some(item => belongsToCompany(item, survey.company) &&
+      item.cycle === survey.year && (item.source === 'climate-' + index || normalize(item.theme) === normalize(theme))))
+    .map(({index, theme, action, owner, base, count, evidence}) => ({
+      id: crypto.randomUUID(), company: survey.company, cycle: survey.year, theme, owner,
+      source: 'climate-' + index, nextAction: action + ' Base da sugestão: ' + count + ' de ' + base + ' (' + evidence + ').',
+      deadline: '', status: 'Pendente'
+    }));
+}
+
+function htmlClimateData(content) {
+  const template = document.createElement('template');
+  template.innerHTML = content;
+  const tables = [...template.content.querySelectorAll('table')];
+  const headingKey = value => normalize(value).replace(/\s+/g, ' ').trim();
+  for (const table of tables) {
+    const rows = [...table.rows].map(row => [...row.cells].map(cell => cell.textContent.trim()));
+    if (rows.some(row => row.some(value => headingKey(value) === headingKey(climateQuestions[0][0])))) {
+      return {survey: summarizeClimate(rows), years: responseYears(rows)};
+    }
+    const header = rows.findIndex(row => ['tema', 'resposta', 'quantidade'].every(label => row.map(headingKey).includes(label)));
+    if (header < 0) continue;
+    const columns = rows[header].map(headingKey);
+    const groups = climateQuestions.map(() => new Map());
+    for (const row of rows.slice(header + 1)) {
+      const theme = headingKey(row[columns.indexOf('tema')] ?? '');
+      const index = climateQuestions.findIndex(([question, label], index) =>
+        [question, label, actionGuides[index][1]].some(item => headingKey(item) === theme));
+      if (index < 0) continue;
+      const answer = headingKey(row[columns.indexOf('resposta')] ?? '');
+      const label = [...climateQuestions[index][2], 'Outra opção'].find(item => headingKey(item) === answer);
+      const raw = row[columns.indexOf('quantidade')] ?? '';
+      if (!label || !/^\d+$/.test(raw)) throw new Error('Confira os rótulos e as quantidades na tabela HTML.');
+      const count = Number(raw);
+      if (count) groups[index].set(label, (groups[index].get(label) ?? 0) + count);
+    }
+    const counts = groups.map(group => [...group]);
+    const total = Math.max(...counts.map(group => group.reduce((sum, [, count]) => sum + count, 0)));
+    const survey = {total, groups: counts, aggregateTable: true};
+    if (validClimate(survey)) return {survey, years: []};
+  }
+  throw new Error('HTML sem tabela reconhecida. Use as colunas originais do formulário ou uma tabela com Tema, Resposta e Quantidade.');
+}
+
+function responseYears(rows) {
+  for (const [index, row] of rows.entries()) {
+    const timestamp = Object.keys(row).find(column =>
+      ['timestamp', 'carimbo de data/hora'].includes(normalize(row[column]).trim()));
+    if (timestamp === undefined) continue;
+    const years = rows.slice(index + 1).flatMap(item => {
+      const date = item[timestamp]?.trim() ?? '';
+      const namedYear = date.match(/(?:^|\D)((?:19|20)\d{2}|2100)(?=\D|$)/)?.[1];
+      if (namedYear) return [namedYear];
+      if (/^\d{5}(\.\d+)?$/.test(date)) {
+        const year = new Date(Date.UTC(1899, 11, 30) + Number(date) * 86400000).getUTCFullYear();
+        if (validYear(String(year))) return [String(year)];
+      }
+      return [];
+    });
+    return [...new Set(years)];
+  }
+  return [];
+}
+
+byId('climateYear').addEventListener('change', renderModules);
+byId('climateImport').addEventListener('click', () => byId('climateFile').click());
+byId('climateFile').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  const company = activeCompany;
+  const specifiedYear = byId('importYear').value;
+  if (!file || !company) return;
+  const button = byId('climateImport');
+  button.disabled = true;
+  reportModule('Lendo as respostas…');
+  try {
+    if (moduleReadFailed) throw new Error('Restaure um backup válido para recuperar os registros de RH.');
+    if (file.size > 20_000_000) throw new Error('O arquivo deve ter até 20 MB.');
+    let data;
+    if (/\.html?$/i.test(file.name)) {
+      data = htmlClimateData(await file.text());
+    } else if (/\.xlsx$/i.test(file.name)) {
+      const rows = await readXlsx(file);
+      data = {survey: summarizeClimate(rows), years: responseYears(rows)};
+    } else {
+      throw new Error('Selecione um arquivo HTML ou XLSX.');
+    }
+    if (company !== activeCompany || directoryOpen || activeModule !== 'climate') return;
+    if (!validClimate(data.survey)) throw new Error('Os totais da pesquisa são inválidos.');
+    if (data.years.length > 1) throw new Error('O arquivo tem respostas de vários anos. Separe as respostas por ano antes de importar.');
+    const filenameYear = file.name.match(/(?:^|\D)((?:19|20)\d{2}|2100)(?=\D|$)/)?.[1];
+    const year = specifiedYear || data.years[0] || filenameYear || '';
+    if (!validYear(year)) throw new Error('Informe o ano da pesquisa e selecione o arquivo novamente.');
+    if (data.years.length && data.years[0] !== year) throw new Error('O ano informado difere do ano das respostas do arquivo.');
+    const survey = {company, year, ...data.survey};
+    const sameYear = item => belongsToCompany(item, company) && item.year === year;
+    if (modules.surveys.some(sameYear) && !confirm('Atualizar os indicadores de ' + company + ' em ' + year + '?')) {
+      reportModule('Importação cancelada.');
+      return;
+    }
+    const suggested = suggestActions(survey, modules.actions);
+    saveModules({...modules, surveys: [...modules.surveys.filter(item => !sameYear(item)), survey],
+      actions: [...modules.actions, ...suggested]});
+    byId('climateYear').value = year;
+    renderModules();
+    reportModule('Pesquisa de ' + year + ' importada. ' + suggested.length + ' sugestões acrescentadas ao plano.');
+  } catch (error) {
+    reportModule('Falha na importação. ' + error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function reportText(tag, text, parent = byId('reportBody')) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  parent.append(element);
+  return element;
+}
+
+function openReport(title, context) {
+  byId('reportBody').replaceChildren();
+  reportText('h2', title).id = 'reportTitle';
+  reportText('p', context);
+}
+
+byId('reportClose').addEventListener('click', () => byId('reportEditor').close());
+byId('reportEditor').addEventListener('close', () => byId('reportBody').replaceChildren());
+byId('reportPrint').addEventListener('click', () => window.print());
+byId('climateReport').addEventListener('click', () => {
+  const year = byId('climateYear').value;
+  const survey = modules.surveys.find(item => belongsToCompany(item, activeCompany) &&
+    item.year === (year === 'legacy' ? '' : year));
+  if (!survey) return;
+  openReport('Relatório de pesquisa de clima', activeCompany + ' · ' + (survey.year || 'Ano a definir'));
+  reportText('p', (survey.aggregateTable ? 'Maior base por pergunta: ' : 'Respostas agregadas: ') + survey.total);
+  reportText('h3', 'Resultados');
+  survey.groups.forEach((group, index) => {
+    const base = group.reduce((sum, [, count]) => sum + count, 0);
+    if (!base) return;
+    const detail = group.map(([answer, count]) => answer + ' ' + count + ' (' +
+      (count / base).toLocaleString('pt-BR', {style:'percent', maximumFractionDigits: 1}) + ')').join(' · ');
+    reportText('p', climateQuestions[index][1] + ' — ' + detail);
+  });
+  reportText('h3', 'Plano de ação');
+  const actions = modules.actions.filter(item => belongsToCompany(item, activeCompany) &&
+    (year === 'legacy' ? !validYear(item.cycle) : item.cycle === year));
+  if (!actions.length) reportText('p', 'Sem ações cadastradas neste ano.');
+  for (const item of actions) {
+    reportText('h4', item.theme);
+    reportText('p', item.nextAction);
+    reportText('p', [item.owner || 'Responsável a definir', item.deadline ? displayDate(item.deadline) : 'Prazo a definir', item.status].join(' · '));
+  }
+  byId('reportEditor').showModal();
+});
+
+window.addEventListener('storage', event => {
+  if (event.key !== moduleKey && event.key !== null) return;
+  try {
+    modules = event.newValue ? decodeModules(JSON.parse(event.newValue)) : emptyModules();
+    moduleReadFailed = false;
+    if (moduleEditor.open) moduleEditor.close();
+    for (const mode of Object.keys(journalFields)) {
+      if (byId(mode + 'Editor').open) byId(mode + 'Editor').close();
+    }
+    renderWorkspace();
+  } catch {
+    moduleReadFailed = true;
+    reportModule('Não foi possível ler os registros de RH atualizados.');
+  }
+});
+const healthFields = ['employee', 'date', 'professional', 'presentation', 'interventions', 'followup'];
+const vaultForm = byId('vaultAccess');
+const healthEditor = byId('healthEditor');
+const healthForm = byId('healthForm');
+let vaultKey = null;
+let vaultEnvelope = null;
+let vaultSessions = [];
+let vaultGeneration = 0;
+let healthSelected = null;
+
+const vaultStorageKey = company => key + ':health:' + companyKey(company);
+const vaultEncoder = new TextEncoder();
+const vaultDecoder = new TextDecoder();
+const encodeBytes = bytes => {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+};
+const decodeBytes = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
+
+function decodeVault(raw, company) {
+  const data = JSON.parse(raw);
+  if (!data || data.version !== 1 || data.company !== companyKey(company) ||
+      typeof data.salt !== 'string' || typeof data.iv !== 'string' || typeof data.data !== 'string' ||
+      decodeBytes(data.salt).length !== 16 || decodeBytes(data.iv).length !== 12 || data.data.length < 24) {
+    throw new Error('Backup inválido ou de outra empresa.');
+  }
+  return data;
+}
+
+async function passwordKey(password, salt) {
+  const material = await crypto.subtle.importKey('raw', vaultEncoder.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:600000, hash:'SHA-256'},
+    material, {name:'AES-GCM', length:256}, false, ['encrypt', 'decrypt']);
+}
+
+const vaultAlgorithm = (company, iv) => ({
+  name:'AES-GCM', iv, additionalData:vaultEncoder.encode('NEAR RH prontuário v1:' + companyKey(company))
+});
+
+async function encryptSessions(company, sessions, secret, salt) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt(vaultAlgorithm(company, iv), secret, vaultEncoder.encode(JSON.stringify(sessions)));
+  return JSON.stringify({version:1, company:companyKey(company), salt:encodeBytes(salt),
+    iv:encodeBytes(iv), data:encodeBytes(new Uint8Array(ciphertext))});
+}
+
+async function decryptSessions(company, envelope, secret) {
+  const plaintext = await crypto.subtle.decrypt(vaultAlgorithm(company, decodeBytes(envelope.iv)), secret, decodeBytes(envelope.data));
+  const sessions = JSON.parse(vaultDecoder.decode(plaintext));
+  if (!Array.isArray(sessions) || sessions.some(item => !item || typeof item.id !== 'string' ||
+      !healthFields.every(name => typeof item[name] === 'string') || !validModuleDate(item.date) ||
+      !item.employee.trim() || !item.professional.trim() || !item.presentation.trim()) ||
+      new Set(sessions.map(item => item.id)).size !== sessions.length) {
+    throw new Error('Prontuário inválido.');
+  }
+  return sessions;
+}
+
+function lockVault() {
+  vaultGeneration++;
+  vaultKey = null;
+  vaultEnvelope = null;
+  vaultSessions = [];
+  healthSelected = null;
+  byId('healthSearch').value = '';
+  byId('vaultPassword').value = '';
+  byId('vaultConfirm').value = '';
+  healthForm.reset();
+  if (healthEditor.open) healthEditor.close();
+  if (byId('reportEditor').open) byId('reportEditor').close();
+  renderHealth();
+}
+
+function renderHealth() {
+  const unlocked = Boolean(vaultKey);
+  byId('vaultPanel').hidden = !unlocked;
+  vaultForm.hidden = unlocked;
+  let exists = false;
+  try {
+    exists = Boolean(activeCompany && localStorage.getItem(vaultStorageKey(activeCompany)));
+  } catch {
+    // The access form reports storage failures when submitted.
+  }
+  byId('vaultPassword').autocomplete = exists ? 'current-password' : 'new-password';
+  byId('vaultUnlock').textContent = exists ? 'Desbloquear prontuário' : 'Criar prontuário';
+  byId('vaultConfirmLabel').hidden = exists;
+  byId('vaultConfirm').disabled = exists;
+  const rows = byId('healthRows');
+  rows.replaceChildren();
+  if (!unlocked) return;
+  const query = normalize(byId('healthSearch').value.trim());
+  const sessions = vaultSessions.filter(item => normalize(item.employee).includes(query))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.employee.localeCompare(b.employee, 'pt-BR'));
+  if (!sessions.length) {
+    const cell = rows.insertRow().insertCell();
+    cell.colSpan = 4;
+    cell.className = 'empty muted';
+    cell.textContent = 'Nenhuma sessão encontrada.';
+  }
+  for (const item of sessions) {
+    const row = rows.insertRow();
+    for (const value of [displayDate(item.date), item.employee, item.professional]) row.insertCell().textContent = value;
+    const button = document.createElement('button');
+    button.textContent = 'Abrir';
+    button.addEventListener('click', () => openHealth(item));
+    row.insertCell().append(button);
+  }
+}
+
+function openHealth(item = null) {
+  if (!vaultKey) return;
+  healthSelected = item;
+  healthForm.reset();
+  for (const name of healthFields) healthForm.elements.namedItem(name).value =
+    item?.[name] ?? (name === 'date' ? currentDate() : '');
+  byId('healthFeedback').textContent = '';
+  healthEditor.showModal();
+}
+
+async function accessVault() {
+  const company = activeCompany;
+  const generation = vaultGeneration;
+  const passwordInput = byId('vaultPassword');
+  const confirmation = byId('vaultConfirm');
+  const password = passwordInput.value;
+  const unlock = byId('vaultUnlock');
+  if (!company || unlock.disabled) return;
+  if (!crypto.subtle) {
+    reportModule('Abra o sistema em arquivo local ou em um endereço HTTPS para acessar o prontuário.');
+    return;
+  }
+  unlock.disabled = true;
+  try {
+    const storageKey = vaultStorageKey(company);
+    const existing = localStorage.getItem(storageKey);
+    if (password.length < 12) throw new Error('Informe a senha do prontuário, com pelo menos 12 caracteres.');
+    if (!existing && password !== confirmation.value) throw new Error('As senhas precisam ser iguais.');
+    const envelope = existing ? decodeVault(existing, company) : null;
+    const salt = envelope ? decodeBytes(envelope.salt) : crypto.getRandomValues(new Uint8Array(16));
+    const secret = await passwordKey(password, salt);
+    let sessions = [];
+    if (envelope) {
+      try {
+        sessions = await decryptSessions(company, envelope, secret);
+      } catch {
+        throw new Error('Senha incorreta ou prontuário danificado.');
+      }
+    }
+    const backup = existing || await encryptSessions(company, [], secret, salt);
+    if (generation !== vaultGeneration) return;
+    if (localStorage.getItem(storageKey) !== existing) throw new Error('O prontuário mudou em outra aba. Abra novamente.');
+    if (!existing) localStorage.setItem(storageKey, backup);
+    vaultKey = secret;
+    vaultEnvelope = backup;
+    vaultSessions = sessions;
+    reportModule('');
+    renderHealth();
+  } catch (error) {
+    if (generation === vaultGeneration) reportModule(error.message);
+  } finally {
+    unlock.disabled = false;
+    if (generation === vaultGeneration) {
+      passwordInput.value = '';
+      confirmation.value = '';
+    }
+  }
+}
+
+vaultForm.addEventListener('submit', event => {
+  event.preventDefault();
+  accessVault();
+});
+byId('vaultBackup').addEventListener('click', () => {
+  if (vaultKey) downloadBlob(vaultEnvelope, 'near-rh-prontuario-' + currentDate() + '.json');
+});
+byId('vaultLock').addEventListener('click', () => {
+  lockVault();
+  reportModule('Prontuário bloqueado.');
+});
+byId('healthSearch').addEventListener('input', renderHealth);
+byId('healthNew').addEventListener('click', () => openHealth());
+byId('healthCancel').addEventListener('click', () => healthEditor.close());
+healthEditor.addEventListener('close', () => {
+  healthSelected = null;
+  healthForm.reset();
+});
+
+healthForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!vaultKey) return;
+  const company = activeCompany;
+  const generation = vaultGeneration;
+  const previous = vaultEnvelope;
+  const button = healthForm.querySelector('[type="submit"]');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const input = Object.fromEntries(healthFields.map(name => [name, healthForm.elements.namedItem(name).value.trim()]));
+    if (!input.employee || !validModuleDate(input.date) || !input.professional || !input.presentation) {
+      throw new Error('Preencha colaborador, data, profissional e condições no acolhimento.');
+    }
+    const item = {...input, id:healthSelected?.id ?? crypto.randomUUID()};
+    const sessions = healthSelected ? vaultSessions.map(entry => entry.id === item.id ? item : entry) : [...vaultSessions, item];
+    const encrypted = await encryptSessions(company, sessions, vaultKey, decodeBytes(decodeVault(previous, company).salt));
+    if (generation !== vaultGeneration) return;
+    if (localStorage.getItem(vaultStorageKey(company)) !== previous) {
+      lockVault();
+      reportModule('O prontuário mudou em outra aba. Abra novamente.');
+      return;
+    }
+    localStorage.setItem(vaultStorageKey(company), encrypted);
+    vaultEnvelope = encrypted;
+    vaultSessions = sessions;
+    healthEditor.close();
+    renderHealth();
+    reportModule('Sessão registrada.');
+  } catch (error) {
+    if (generation === vaultGeneration) byId('healthFeedback').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+byId('healthYear').value = currentDate().slice(0, 4);
+byId('healthReport').addEventListener('click', () => {
+  if (!vaultKey) return;
+  const year = byId('healthYear').value;
+  if (!validYear(year)) {
+    reportModule('Informe um ano válido para emitir o relatório.');
+    return;
+  }
+  const sessions = vaultSessions.filter(item => item.date.startsWith(year + '-'));
+  const people = new Set(sessions.map(item => normalize(item.employee).trim().replace(/\s+/g, ' '))).size;
+  openReport('Relatório gerencial de acolhimentos', activeCompany + ' · ' + year);
+  if (people > 0 && people < 5) {
+    reportText('p', 'Volume insuficiente para divulgar os totais com privacidade.');
+  } else {
+    reportText('p', 'Sessões realizadas: ' + sessions.length);
+    reportText('p', 'Colaboradores acolhidos: ' + people);
+  }
+  byId('reportEditor').showModal();
+});
+
+window.addEventListener('storage', event => {
+  if (activeCompany && (event.key === vaultStorageKey(activeCompany) || event.key === null)) {
+    lockVault();
+    reportModule('Prontuário atualizado em outra aba.');
+  }
+});
+
+const trainingGuides = [
+  [/\b(comunic\w*|feedback|alinh\w*|escuta\w*|repasse\w*)\b/, 'Comunicação e feedback',
+    'Praticar uma conversa de feedback com exemplo concreto, impacto e próximo passo. Revisar um caso real no próximo encontro.'],
+  [/\b(lider\w*|deleg\w*|autonomia|supervis\w*)\b/, 'Liderança e delegação',
+    'Delegar uma entrega com resultado esperado, prazo e autonomia definidos. Revisar a entrega em um ponto de acompanhamento.'],
+  [/\b(prazo\w*|priori\w*|organiz\w*|planej\w*|atras\w*|tempo)\b/, 'Organização e prioridades',
+    'Montar uma lista semanal de prioridades, definir prazos e revisar as entregas concluídas no fim da semana.'],
+  [/\b(conflit\w*|cooper\w*|colabor\w*|equipe|relacion\w*)\b/, 'Trabalho em equipe',
+    'Simular uma situação de desacordo da rotina e combinar como pedir apoio, esclarecer responsabilidades e encaminhar impasses.'],
+  [/\b(qualidade|retrabalho|erros?|procedimento\w*|processo\w*|ferramenta\w*|tecnic\w*|operac\w*)\b/, 'Prática técnica e qualidade',
+    'Demonstrar uma tarefa do cargo, praticá-la com um checklist e comparar o resultado com o padrão esperado.'],
+  [/\b(cliente\w*|atendimento|vend\w*|negoci\w*)\b/, 'Atendimento e negociação',
+    'Simular um atendimento típico, observar a escuta e a clareza dos próximos passos e repetir a simulação após o feedback.']
+];
+
+function suggestTraining(item) {
+  const notes = normalize(item.notes + ' ' + item.agreements);
+  const matches = trainingGuides.filter(([pattern]) => pattern.test(notes)).slice(0, 3);
+  if (!matches.length) {
+    return [['Meta de desenvolvimento', 'Validar com os participantes uma habilidade ligada à rotina de ' + item.role +
+      ', definir um comportamento observável para praticar e revisar um exemplo concreto no próximo encontro.']];
+  }
+  return matches.map(([, theme, recommendation]) => [theme, recommendation]);
+}
+
+function renderJournals() {
+  for (const mode of Object.keys(journalFields)) {
+    const training = mode === 'training';
+    const query = normalize(byId(mode + 'Search').value.trim());
+    const list = modules[mode].filter(item => belongsToCompany(item, activeCompany) && normalize(
+      training ? [item.person, item.role, item.format].join(' ') : [item.title, item.author, item.attendees].join(' ')
+    ).includes(query)).sort((a, b) => b.date.localeCompare(a.date));
+    const body = byId(mode + 'Rows');
+    body.replaceChildren();
+    if (!list.length) {
+      const cell = body.insertRow().insertCell();
+      cell.colSpan = training ? 5 : 4;
+      cell.className = 'empty muted';
+      cell.textContent = training ? 'Nenhum registro de desenvolvimento encontrado.' : 'Nenhuma ata encontrada.';
+    }
+    for (const item of list) {
+      const row = body.insertRow();
+      const values = training ? [item.date, item.format, item.person, item.role] : [item.date, item.title, item.author];
+      values[0] = displayDate(values[0]);
+      for (const value of values) row.insertCell().textContent = value;
+      const button = document.createElement('button');
+      button.textContent = 'Abrir';
+      button.addEventListener('click', () => openJournal(mode, item));
+      row.insertCell().append(button);
+    }
+  }
+}
+
+function journalInput(mode, form, id) {
+  return {...Object.fromEntries(journalFields[mode].map(name => [name, form.elements.namedItem(name).value.trim()])),
+    id, company: activeCompany};
+}
+
+function openJournal(mode, item = null) {
+  const form = byId(mode + 'Form');
+  form.reset();
+  form.dataset.recordId = item?.id ?? '';
+  for (const name of journalFields[mode]) {
+    form.elements.namedItem(name).value = item?.[name] ?? (name === 'date' ? currentDate() : name === 'format' ? 'Individual' : '');
+  }
+  byId(mode + 'Remove').hidden = !item;
+  byId(mode + 'Report').hidden = !item;
+  byId(mode + 'Feedback').textContent = '';
+  byId(mode + 'Editor').showModal();
+}
+
+function journalReport(mode, item) {
+  const training = mode === 'training';
+  openReport(training ? 'Relatório de Treinamento e Desenvolvimento' : 'Ata de reunião',
+    activeCompany + ' · ' + displayDate(item.date));
+  const details = training ? [
+    ['Formato', item.format], ['Colaborador ou grupo', item.person], ['Cargo ou área', item.role],
+    ['Gestor ou participantes da conversa', item.interlocutor], ['Relato da conversa', item.notes],
+    ['Combinados e próximos passos', item.agreements], ['Responsável pelo acompanhamento', item.owner],
+    ['Data da revisão', item.review && displayDate(item.review)]
+  ] : [
+    ['Reunião', item.title], ['Horário', [item.time, item.end].filter(Boolean).join(' – ')],
+    ['Local ou formato', item.location], ['Condução', item.chair], ['Responsável pela ata', item.author],
+    ['Participantes', item.attendees], ['Pauta', item.agenda], ['Resumo das discussões', item.discussion],
+    ['Decisões e deliberações', item.decisions], ['Encaminhamentos, responsáveis e prazos', item.actions],
+    ['Próxima reunião', item.next && displayDate(item.next)], ['Aprovação e assinaturas', item.approval]
+  ];
+  for (const [label, value] of details) {
+    if (!value) continue;
+    reportText('h3', label);
+    reportText('p', value);
+  }
+  if (training) {
+    reportText('h3', 'Sugestões para validar no próximo encontro');
+    for (const [theme, recommendation] of suggestTraining(item)) {
+      reportText('h4', theme);
+      reportText('p', recommendation);
+    }
+  }
+  byId('reportEditor').showModal();
+}
+
+for (const mode of Object.keys(journalFields)) {
+  const form = byId(mode + 'Form');
+  const dialog = byId(mode + 'Editor');
+  const feedback = byId(mode + 'Feedback');
+  const current = () => modules[mode].find(item => item.id === form.dataset.recordId && belongsToCompany(item, activeCompany));
+  byId(mode + 'Search').addEventListener('input', renderJournals);
+  byId(mode + 'New').addEventListener('click', () => openJournal(mode));
+  byId(mode + 'Cancel').addEventListener('click', () => dialog.close());
+  byId(mode + 'Report').addEventListener('click', () => {
+    const item = current();
+    if (item) journalReport(mode, item);
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    try {
+      if (moduleReadFailed) throw new Error('Restaure um backup válido antes de salvar.');
+      const existing = current();
+      if (form.dataset.recordId && !existing) throw new Error('O registro foi alterado. Abra-o novamente.');
+      const item = journalInput(mode, form, existing?.id ?? crypto.randomUUID());
+      if (!validJournal(mode, item)) throw new Error('Confira os campos obrigatórios, as datas e os horários.');
+      const list = existing ? modules[mode].map(entry => entry.id === item.id ? item : entry) : [...modules[mode], item];
+      saveModules({...modules, [mode]: list});
+      openSavedJournal(mode, form, item);
+      reportModule('Registro salvo.');
+    } catch (error) {
+      feedback.textContent = error.message;
+    }
+  });
+  byId(mode + 'Remove').addEventListener('click', () => {
+    const item = current();
+    if (!item || !confirm('Excluir este registro?')) return;
+    try {
+      if (moduleReadFailed) throw new Error('Restaure um backup válido antes de excluir.');
+      saveModules({...modules, [mode]: modules[mode].filter(entry => entry.id !== item.id)});
+      dialog.close();
+      reportModule('Registro excluído.');
+    } catch (error) {
+      feedback.textContent = error.message;
+    }
+  });
+}
+
+function openSavedJournal(mode, form, item) {
+  form.dataset.recordId = item.id;
+  byId(mode + 'Remove').hidden = false;
+  byId(mode + 'Report').hidden = false;
+  byId(mode + 'Feedback').textContent = 'Registro salvo. O relatório usa a versão salva.';
+}
+
+renderWorkspace();
+</script>
+</body>
+</html>
