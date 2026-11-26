@@ -145,17 +145,45 @@ input[readonly] { background: var(--bg); }
   #reportEditor::backdrop { background:white; }
   #reportEditor tr { break-inside:avoid; }
 }
+
+.brand { display:flex; justify-content:space-between; gap:14px; align-items:center; flex-wrap:wrap; }
+#accountBar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+#accountEmail { font-size:.9rem; }
+.login-shell {
+  width:min(100% - 32px, 420px);
+  margin:clamp(36px, 10vh, 116px) auto;
+  padding:clamp(20px, 5vw, 32px);
+}
+.login-shell h2 { margin:0 0 20px; font-size:1.65rem; }
+.login-shell form { display:grid; gap:14px; }
+.login-shell input { min-width:0; }
+.login-shell .feedback { margin:12px 0 0; }
+.login-shell .feedback:empty { margin:0; }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1><strong>NEAR</strong> RH</h1></div>
+  <div class="brand"><h1><strong>NEAR</strong> RH</h1>
+    <div id="accountBar" hidden><span id="accountEmail"></span><button type="button" id="signOut">Sair</button></div>
+  </div>
 </header>
-<main>
+<section class="board login-shell" id="loginScreen" aria-labelledby="loginTitle">
+<h2 id="loginTitle">Entrar no NEAR RH</h2>
+<form id="loginForm">
+<label>E-mail <input type="email" id="loginEmail" autocomplete="username" required></label>
+<label>Senha <input type="password" id="loginPassword" autocomplete="current-password" required></label>
+<button type="submit" class="primary" id="signIn" disabled>Entrar</button>
+</form>
+<p class="feedback" id="loginFeedback" role="status"></p>
+<noscript>Ative o JavaScript para entrar no sistema.</noscript>
+</section>
+<main id="rhWorkspace" hidden>
 <div class="workspace-picker">
 <label>Empresa atendida <select id="workspaceCompany"></select></label>
 <button type="button" id="manageCompanies">Gerenciar empresas</button>
+<button type="button" id="refreshCloud">Atualizar registros</button>
 </div>
+<p id="cloudStatus" class="feedback" role="status"></p>
 <nav id="moduleNav" hidden class="actions modules" aria-label="Áreas do RH">
 <button type="button" class="primary" data-module="candidates" aria-controls="candidates" aria-pressed="true">R&amp;S</button>
 <button type="button" data-module="climate" aria-controls="climate" aria-pressed="false">Pesquisa de clima</button>
@@ -164,14 +192,9 @@ input[readonly] { background: var(--bg); }
 <button type="button" data-module="minutes" aria-controls="minutes" aria-pressed="false">Atas de Reunião</button>
 </nav>
 <p id="workspaceEmpty" class="board bottom">Selecione uma empresa para abrir as áreas de trabalho.</p>
-<form id="assignLegacy" class="board controls bottom" hidden>
-<label>Vincular registros antigos à empresa <select id="legacyDestination" required></select></label>
-<label>Ano da pesquisa anterior, se houver <input id="legacyYear" type="number" min="1900" max="2100"></label>
-<button type="submit">Vincular registros sem empresa</button>
-</form>
 <section id="candidates" hidden>
 <div class="toolbar"><h2>Recrutamento e seleção</h2><button class="primary" id="new">+ Novo candidato</button></div>
-<p class="notice muted">Uso local · Os registros ficam neste navegador. Use um perfil de trabalho de acesso restrito. Guarde os backups em local protegido e mantenha apenas o resumo necessário dos testes.</p>
+<p class="notice muted">As candidaturas são compartilhadas com as contas autorizadas para esta empresa.</p>
 
 <section class="metrics" aria-label="Indicadores da seleção de empresas">
 <div class="metric"><strong id="total">0</strong><span>Candidaturas</span></div>
@@ -223,7 +246,7 @@ input[readonly] { background: var(--bg); }
 </div>
 <section id="staff" class="health-followup" aria-labelledby="staffTitle">
 <div class="toolbar"><h3 id="staffTitle">Acompanhamento semanal</h3><button class="primary" id="staffNew">+ Novo acompanhamento</button></div>
-<p class="notice muted">Registre o andamento da semana e combine os próximos passos com cada funcionário. Os dados ficam neste navegador.</p>
+<p class="notice muted">Registre o andamento da semana e combine os próximos passos com cada funcionário.</p>
 <div class="board">
 <div class="controls">
 <label>Semana de referência<input type="date" id="staffWeek"></label>
@@ -386,6 +409,7 @@ input[readonly] { background: var(--bg); }
 <article id="reportBody"></article>
 <div class="actions"><button id="reportClose">Fechar</button><button id="reportPrint" class="primary">Imprimir / salvar PDF</button></div>
 </dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script>
 'use strict';
 const key = 'tadsson-rh-v1:' + location.pathname.replace(/\/index\.html$/, '/');
@@ -398,7 +422,6 @@ const companyKey = value => {
   return name === 'tadsson off road' ? 'tadsson' : name;
 };
 const isRemovedCompany = name => companyKey(name) === 'arno';
-const initialCompanies = ['NEAR', 'Tadsson', 'Harmonik', 'Even Faster', 'Ecossis', 'GNU'];
 let activeCompany = '';
 let activeModule = 'candidates';
 let directoryOpen = false;
@@ -410,7 +433,6 @@ const editor = byId('editor');
 const field = name => form.elements.namedItem(name);
 let records = [];
 let selected = null;
-let readFailed = false;
 
 function decode(raw) {
   const data = JSON.parse(raw);
@@ -442,12 +464,7 @@ function decode(raw) {
   });
 }
 
-function commit(next) {
-  if (readFailed) throw new Error('Os dados anteriores não puderam ser lidos. Use a importação de um backup válido para recuperar o sistema.');
-  localStorage.setItem(key, JSON.stringify({version: 1, records: next}));
-  records = next;
-  render();
-}
+const commit = next => saveCloud(next, modules);
 
 const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const displayDate = value => value ? value.split('-').reverse().join('/') : '—';
@@ -463,16 +480,7 @@ function setOptions(select, values, placeholder) {
   if (values.includes(previous)) select.value = previous;
 }
 
-function companyNames() {
-  const names = new Map();
-  const entries = [...initialCompanies, ...modules.companies, ...records.map(item => item.company),
-    ...modules.surveys.map(item => item.company), ...modules.actions.map(item => item.company), ...modules.staff.map(item => item.company),
-    ...modules.training.map(item => item.company), ...modules.minutes.map(item => item.company)];
-  for (const company of entries) {
-    if (company && !isRemovedCompany(company) && !names.has(companyKey(company))) names.set(companyKey(company), company);
-  }
-  return names;
-}
+const companyNames = () => availableCompanies;
 
 function render() {
   const today = currentDate();
@@ -556,14 +564,6 @@ function updateJobSuggestions() {
   byId('jobs').replaceChildren(...jobs.map(job => new Option(job, job)));
 }
 
-try {
-  const stored = localStorage.getItem(key);
-  if (stored) records = decode(stored);
-} catch {
-  readFailed = true;
-  byId('feedback').textContent = 'Não foi possível ler os dados locais.';
-}
-
 setOptions(field('stage'), stages);
 setOptions(byId('stageFilter'), stages, 'Todas as etapas');
 
@@ -573,7 +573,7 @@ for (const id of ['jobFilter', 'stageFilter']) byId(id).addEventListener('change
 byId('cancel').addEventListener('click', () => editor.close());
 field('stage').addEventListener('change', updateReason);
 
-form.addEventListener('submit', event => {
+form.addEventListener('submit', async event => {
   event.preventDefault();
   const values = Object.fromEntries(fields.map(name => [name, field(name).value.trim()]));
   values.company = activeCompany;
@@ -590,7 +590,7 @@ form.addEventListener('submit', event => {
   try {
     const id = selected?.id ?? crypto.randomUUID();
     const record = {...values, id, history};
-    commit(selected ? records.map(item => item.id === id ? record : item) : [...records, record]);
+    await commit(selected ? records.map(item => item.id === id && belongsToCompany(item, values.company) ? record : item) : [...records, record]);
     editor.close();
     byId('feedback').textContent = 'Candidatura salva.';
   } catch (error) {
@@ -598,10 +598,10 @@ form.addEventListener('submit', event => {
   }
 });
 
-byId('remove').addEventListener('click', () => {
+byId('remove').addEventListener('click', async () => {
   if (!selected || !confirm('Excluir esta candidatura e seu histórico?')) return;
   try {
-    commit(records.filter(item => item.id !== selected.id));
+    await commit(records.filter(item => item.id !== selected.id || !belongsToCompany(item, activeCompany)));
     editor.close();
     byId('feedback').textContent = 'Candidatura excluída.';
   } catch (error) {
@@ -610,10 +610,6 @@ byId('remove').addEventListener('click', () => {
 });
 
 byId('export').addEventListener('click', () => {
-  if (readFailed || moduleReadFailed) {
-    byId('feedback').textContent = 'Há dados locais indisponíveis para exportação.';
-    return;
-  }
   const content = JSON.stringify({version: 1, records, modules}, null, 2);
   downloadBlob(content, 'near-rh-' + currentDate() + '.json');
 });
@@ -634,71 +630,47 @@ backup.addEventListener('change', async () => {
   backup.value = '';
   if (!file) return;
   try {
+    const company = activeCompany;
+    const revision = authCheck;
     const raw = await file.text();
+    if (revision !== authCheck || company !== activeCompany) return;
+    if (!cloudAdmin) throw new Error('Apenas administradores podem importar backups.');
+    const rawData = JSON.parse(raw);
+    const next = rawData.modules === undefined ? emptyModules() : decodeModules(rawData.modules);
     const imported = decode(raw);
-    const payload = JSON.parse(raw);
-    const importedModules = payload.modules === undefined ? null : decodeModules(payload.modules);
-    const merged = new Map(records.map(record => [record.id, record]));
-    let added = 0;
-    for (const record of imported) {
-      if (!merged.has(record.id)) {
-        merged.set(record.id, record);
-        added++;
-      }
+    const all = [...imported, ...sharedLists.flatMap(name => next[name])];
+    if (all.some(item => !item.company) &&
+        (!company || !confirm('Vincular os registros sem empresa a ' + company + '?'))) return;
+    const normalizeCompany = items => items.filter(item => !item.company || !isRemovedCompany(item.company)).map(item => {
+      const target = availableCompanies.get(companyKey(item.company || company));
+      if (!target) throw new Error('Cadastre em Gerenciar empresas a empresa ' + item.company + ' antes de importar.');
+      return {...item, company: target};
+    });
+    const merge = (existing, incoming, identity) => {
+      const matched = new Set(existing.map(identity));
+      return [...existing, ...incoming.filter(item => {
+        const id = identity(item);
+        if (matched.has(id)) return false;
+        matched.add(id);
+        return true;
+      })];
+    };
+    const identity = item => JSON.stringify([companyKey(item.company), item.id]);
+    const nextRecords = merge(records, normalizeCompany(imported), identity);
+    const nextModules = emptyModules();
+    for (const name of sharedLists) {
+      const id = name === 'surveys' ? item => JSON.stringify([companyKey(item.company), item.year]) : identity;
+      nextModules[name] = merge(modules[name], normalizeCompany(next[name]), id);
     }
-    if (readFailed) {
-      if (!confirm('Recuperar os dados locais usando este backup?')) return;
-      localStorage.setItem(key, JSON.stringify({version: 1, records: imported}));
-      readFailed = false;
-      records = imported;
-      render();
-    } else if (added) {
-      commit([...merged.values()]);
-    }
-    let summary = added + ' fichas importadas. ' + (imported.length - added) + ' já existiam e foram preservadas.';
-    if (importedModules) {
-      const merge = (existing, incoming) => {
-        const existingIds = new Set(existing.map(item => item.id));
-        return [...existing, ...incoming.filter(item => !existingIds.has(item.id))];
-      };
-      try {
-        saveModules({
-          staff: merge(modules.staff, importedModules.staff),
-          training: merge(modules.training, importedModules.training),
-          minutes: merge(modules.minutes, importedModules.minutes),
-          actions: merge(modules.actions, importedModules.actions),
-          companies: [...new Set([...modules.companies, ...importedModules.companies])],
-          surveys: [...modules.surveys, ...importedModules.surveys.filter(incoming =>
-            !modules.surveys.some(existing => belongsToCompany(existing, incoming.company) && existing.year === incoming.year))]
-        });
-        summary += ' Backup de acompanhamento e clima importado, com prioridade para os dados locais.';
-      } catch (error) {
-        summary += ' Falha ao restaurar acompanhamento e clima. ' + error.message;
-      }
-    }
-    byId('feedback').textContent = summary;
+    await saveCloud(nextRecords, nextModules);
+    byId('feedback').textContent = 'Backup administrativo importado. Os registros existentes foram preservados.';
   } catch (error) {
     byId('feedback').textContent = 'Não foi possível importar. ' + error.message;
   }
 });
 
-window.addEventListener('storage', event => {
-  if (event.key !== key && event.key !== null) return;
-  if (editor.open) editor.close();
-  try {
-    records = event.newValue ? decode(event.newValue) : [];
-    readFailed = false;
-    renderWorkspace();
-    byId('feedback').textContent = 'Dados atualizados por outra aba.';
-  } catch {
-    readFailed = true;
-    byId('feedback').textContent = 'Não foi possível ler os dados atualizados.';
-  }
-});
-const moduleKey = key + ':modules';
 const emptyModules = () => ({staff: [], actions: [], surveys: [], companies: [], training: [], minutes: []});
 let modules = emptyModules();
-let moduleReadFailed = false;
 const moduleForm = byId('moduleForm');
 const moduleEditor = byId('moduleEditor');
 const modField = name => moduleForm.elements.namedItem(name);
@@ -784,19 +756,7 @@ function validClimate(climate) {
       group.reduce((sum, item) => sum + item[1], 0) <= climate.total);
 }
 
-try {
-  const raw = localStorage.getItem(moduleKey);
-  if (raw) modules = decodeModules(JSON.parse(raw));
-} catch {
-  moduleReadFailed = true;
-}
-
-function saveModules(next) {
-  localStorage.setItem(moduleKey, JSON.stringify(next));
-  modules = next;
-  moduleReadFailed = false;
-  renderWorkspace();
-}
+const saveModules = next => saveCloud(records, next);
 
 function reportModule(message) {
   byId('moduleFeedback').textContent = message;
@@ -821,16 +781,12 @@ function renderWorkspace() {
   const picker = byId('workspaceCompany');
   setOptions(picker, names, 'Selecione uma empresa');
   picker.value = activeCompany;
-  setOptions(byId('legacyDestination'), names, 'Selecione a empresa');
   const entries = names.map(name => {
     const item = document.createElement('li');
     item.textContent = name;
     return item;
   });
   byId('companyList').replaceChildren(...entries);
-  const legacy = [...records, ...modules.staff, ...modules.actions, ...modules.surveys].some(item => !item.company);
-  byId('legacyYear').closest('label').hidden = !modules.surveys.some(item => !item.company);
-  byId('assignLegacy').hidden = !directoryOpen || !legacy;
   showWorkspace();
   render();
   renderModules();
@@ -843,7 +799,7 @@ for (const button of document.querySelectorAll('[data-module]')) {
     if (activeModule === 'health' && button.dataset.module !== 'health') lockVault();
     activeModule = button.dataset.module;
     showWorkspace();
-    reportModule(moduleReadFailed ? 'Não foi possível ler os registros de RH. Restaure um backup válido na aba R&S.' : '');
+    reportModule('');
   });
 }
 byId('workspaceCompany').addEventListener('change', event => {
@@ -868,47 +824,32 @@ byId('closeCompanies').addEventListener('click', () => {
   reportModule('');
   renderWorkspace();
 });
-byId('companyForm').addEventListener('submit', event => {
+byId('companyForm').addEventListener('submit', async event => {
   event.preventDefault();
   const input = byId('companyName');
   const name = companyName(input.value);
   try {
-    if (moduleReadFailed) throw new Error('Restaure um backup válido antes de cadastrar.');
+    if (!cloudAdmin || cloudBusy) throw new Error('Apenas administradores podem cadastrar empresas. Aguarde se houver uma operação em andamento.');
     if (!name) throw new Error('Informe o nome da empresa.');
     if (isRemovedCompany(name)) throw new Error('A Arno foi retirada da lista de empresas.');
     if (companyNames().has(companyKey(name))) throw new Error('Esta empresa já está cadastrada.');
-    saveModules({...modules, companies: [...modules.companies, name]});
+    cloudBusy = true;
+    const generation = authCheck;
+    try {
+      const {error} = await authClient.from('near_rh_companies').insert({id: companyKey(name), name});
+      if (error) throw new Error('Não foi possível cadastrar a empresa.');
+      const snapshot = await fetchCloud();
+      if (generation !== authCheck) return;
+      displayCloud(snapshot);
+    } finally {
+      cloudBusy = false;
+    }
     input.value = '';
     reportModule(name + ' cadastrada.');
   } catch (error) {
     reportModule(error.message);
   }
 });
-byId('assignLegacy').addEventListener('submit', event => {
-  event.preventDefault();
-  const company = byId('legacyDestination').value;
-  const year = byId('legacyYear').value;
-  if (!company || (year && !validYear(year)) || !confirm('Vincular todos os registros antigos sem empresa a ' + company + '?')) return;
-  try {
-    if (readFailed || moduleReadFailed) throw new Error('Restaure um backup válido antes de vincular.');
-    if (modules.surveys.some(item => !item.company && modules.surveys.some(existing =>
-      belongsToCompany(existing, company) && existing.year === (item.year || year)))) {
-      throw new Error('Já existe uma pesquisa com o mesmo ano nesta empresa.');
-    }
-    const assign = list => list.map(item => item.company ? item : {...item, company});
-    const surveys = modules.surveys.map(item => item.company ? item : {...item, company, year: item.year || year});
-    const actions = modules.actions.map(item => item.company ? item : {...item, company, cycle: validYear(item.cycle) ? item.cycle : year || item.cycle});
-    const previousSurvey = surveys.find((item, index) => !modules.surveys[index].company && item.year);
-    const suggestions = previousSurvey ? suggestActions(previousSurvey, actions) : [];
-    saveModules({...modules, staff: assign(modules.staff), actions: [...actions, ...suggestions], surveys});
-    if (records.some(item => !item.company)) commit(assign(records));
-    renderWorkspace();
-    reportModule('Registros anteriores vinculados a ' + company + '.');
-  } catch (error) {
-    reportModule(error.message);
-  }
-});
-
 function validModuleDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
     new Date(value).toISOString().slice(0, 10) === value;
@@ -1058,10 +999,9 @@ byId('staffNew').addEventListener('click', () => openModule('staff'));
 byId('climateNew').addEventListener('click', () => openModule('actions'));
 byId('moduleCancel').addEventListener('click', () => moduleEditor.close());
 
-moduleForm.addEventListener('submit', event => {
+moduleForm.addEventListener('submit', async event => {
   event.preventDefault();
   try {
-    if (moduleReadFailed) throw new Error('Restaure um backup válido para recuperar os registros de RH.');
     const staffMode = moduleMode === 'staff';
     const fields = [...(staffMode ? staffFields : climateFields), ...commonFields];
     const item = {...moduleSelected, ...Object.fromEntries(fields.map(name => [name, modField(name).value.trim()])),
@@ -1075,8 +1015,8 @@ moduleForm.addEventListener('submit', event => {
     if (item.deadline && !validModuleDate(item.deadline)) throw new Error('Informe um prazo válido.');
     item.id = moduleSelected?.id ?? crypto.randomUUID();
     const list = modules[moduleMode];
-    saveModules({...modules, [moduleMode]: moduleSelected ?
-      list.map(entry => entry.id === item.id ? item : entry) : [...list, item]});
+    await saveModules({...modules, [moduleMode]: moduleSelected ?
+      list.map(entry => entry.id === item.id && belongsToCompany(entry, item.company) ? item : entry) : [...list, item]});
     if (!staffMode && validYear(item.cycle)) {
       byId('climateYear').value = item.cycle;
       renderModules();
@@ -1092,11 +1032,10 @@ moduleForm.addEventListener('submit', event => {
   }
 });
 
-byId('moduleRemove').addEventListener('click', () => {
+byId('moduleRemove').addEventListener('click', async () => {
   if (!moduleSelected || !confirm('Excluir este registro?')) return;
   try {
-    if (moduleReadFailed) throw new Error('Restaure um backup válido para recuperar os registros de RH.');
-    saveModules({...modules, [moduleMode]: modules[moduleMode].filter(item => item.id !== moduleSelected.id)});
+    await saveModules({...modules, [moduleMode]: modules[moduleMode].filter(item => item.id !== moduleSelected.id || !belongsToCompany(item, activeCompany))});
     moduleEditor.close();
     reportModule('Registro excluído.');
   } catch (error) {
@@ -1308,13 +1247,13 @@ byId('climateFile').addEventListener('change', async event => {
   const file = event.target.files[0];
   event.target.value = '';
   const company = activeCompany;
+  const revision = authCheck;
   const specifiedYear = byId('importYear').value;
   if (!file || !company) return;
   const button = byId('climateImport');
   button.disabled = true;
   reportModule('Lendo as respostas…');
   try {
-    if (moduleReadFailed) throw new Error('Restaure um backup válido para recuperar os registros de RH.');
     if (file.size > 20_000_000) throw new Error('O arquivo deve ter até 20 MB.');
     let data;
     if (/\.html?$/i.test(file.name)) {
@@ -1325,7 +1264,7 @@ byId('climateFile').addEventListener('change', async event => {
     } else {
       throw new Error('Selecione um arquivo HTML ou XLSX.');
     }
-    if (company !== activeCompany || directoryOpen || activeModule !== 'climate') return;
+    if (company !== activeCompany || directoryOpen || activeModule !== 'climate' || revision !== authCheck) return;
     if (!validClimate(data.survey)) throw new Error('Os totais da pesquisa são inválidos.');
     if (data.years.length > 1) throw new Error('O arquivo tem respostas de vários anos. Separe as respostas por ano antes de importar.');
     const filenameYear = file.name.match(/(?:^|\D)((?:19|20)\d{2}|2100)(?=\D|$)/)?.[1];
@@ -1339,7 +1278,7 @@ byId('climateFile').addEventListener('change', async event => {
       return;
     }
     const suggested = suggestActions(survey, modules.actions);
-    saveModules({...modules, surveys: [...modules.surveys.filter(item => !sameYear(item)), survey],
+    await saveModules({...modules, surveys: [...modules.surveys.filter(item => !sameYear(item)), survey],
       actions: [...modules.actions, ...suggested]});
     byId('climateYear').value = year;
     renderModules();
@@ -1394,21 +1333,6 @@ byId('climateReport').addEventListener('click', () => {
   byId('reportEditor').showModal();
 });
 
-window.addEventListener('storage', event => {
-  if (event.key !== moduleKey && event.key !== null) return;
-  try {
-    modules = event.newValue ? decodeModules(JSON.parse(event.newValue)) : emptyModules();
-    moduleReadFailed = false;
-    if (moduleEditor.open) moduleEditor.close();
-    for (const mode of Object.keys(journalFields)) {
-      if (byId(mode + 'Editor').open) byId(mode + 'Editor').close();
-    }
-    renderWorkspace();
-  } catch {
-    moduleReadFailed = true;
-    reportModule('Não foi possível ler os registros de RH atualizados.');
-  }
-});
 const healthFields = ['employee', 'date', 'professional', 'presentation', 'interventions', 'followup'];
 const vaultForm = byId('vaultAccess');
 const healthEditor = byId('healthEditor');
@@ -1612,7 +1536,7 @@ healthForm.addEventListener('submit', async event => {
       throw new Error('Preencha colaborador, data, profissional e condições no acolhimento.');
     }
     const item = {...input, id:healthSelected?.id ?? crypto.randomUUID()};
-    const sessions = healthSelected ? vaultSessions.map(entry => entry.id === item.id ? item : entry) : [...vaultSessions, item];
+    const sessions = healthSelected ? vaultSessions.map(entry => entry.id === item.id && belongsToCompany(entry, item.company) ? item : entry) : [...vaultSessions, item];
     const encrypted = await encryptSessions(company, sessions, vaultKey, decodeBytes(decodeVault(previous, company).salt));
     if (generation !== vaultGeneration) return;
     if (localStorage.getItem(vaultStorageKey(company)) !== previous) {
@@ -1774,28 +1698,26 @@ for (const mode of Object.keys(journalFields)) {
     const item = current();
     if (item) journalReport(mode, item);
   });
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
     try {
-      if (moduleReadFailed) throw new Error('Restaure um backup válido antes de salvar.');
       const existing = current();
       if (form.dataset.recordId && !existing) throw new Error('O registro foi alterado. Abra-o novamente.');
       const item = journalInput(mode, form, existing?.id ?? crypto.randomUUID());
       if (!validJournal(mode, item)) throw new Error('Confira os campos obrigatórios, as datas e os horários.');
-      const list = existing ? modules[mode].map(entry => entry.id === item.id ? item : entry) : [...modules[mode], item];
-      saveModules({...modules, [mode]: list});
-      openSavedJournal(mode, form, item);
+      const list = existing ? modules[mode].map(entry => entry.id === item.id && belongsToCompany(entry, item.company) ? item : entry) : [...modules[mode], item];
+      await saveModules({...modules, [mode]: list});
+      if (dialog.open) openSavedJournal(mode, form, item);
       reportModule('Registro salvo.');
     } catch (error) {
       feedback.textContent = error.message;
     }
   });
-  byId(mode + 'Remove').addEventListener('click', () => {
+  byId(mode + 'Remove').addEventListener('click', async () => {
     const item = current();
     if (!item || !confirm('Excluir este registro?')) return;
     try {
-      if (moduleReadFailed) throw new Error('Restaure um backup válido antes de excluir.');
-      saveModules({...modules, [mode]: modules[mode].filter(entry => entry.id !== item.id)});
+      await saveModules({...modules, [mode]: modules[mode].filter(entry => entry.id !== item.id || !belongsToCompany(entry, item.company))});
       dialog.close();
       reportModule('Registro excluído.');
     } catch (error) {
@@ -1811,7 +1733,231 @@ function openSavedJournal(mode, form, item) {
   byId(mode + 'Feedback').textContent = 'Registro salvo. O relatório usa a versão salva.';
 }
 
-renderWorkspace();
+const sharedLists = ['staff', 'actions', 'surveys', 'training', 'minutes'];
+let availableCompanies = new Map();
+let cloudVersions = new Map();
+let cloudUser = '';
+let cloudAdmin = false;
+let cloudBusy = false;
+
+function unpackCloud(rows, companies) {
+  const nextRecords = [];
+  const nextModules = emptyModules();
+  const versions = new Map();
+  for (const row of rows) {
+    const company = companies.get(row.company_id);
+    if (!company) continue;
+    const payload = row.payload;
+    const decodedRecords = decode(JSON.stringify({version: 1, records: payload.records}));
+    const decodedModules = decodeModules(payload.modules);
+    for (const item of [...decodedRecords, ...sharedLists.flatMap(name => decodedModules[name])]) {
+      if (!belongsToCompany(item, company)) throw new Error('Registro associado à empresa incorreta.');
+      item.company = company;
+    }
+    nextRecords.push(...decodedRecords);
+    for (const name of sharedLists) nextModules[name].push(...decodedModules[name]);
+    versions.set(row.company_id, row.version);
+  }
+  return {nextRecords, nextModules, versions};
+}
+
+async function fetchCloud() {
+  const [companies, records] = await Promise.all([
+    authClient.from('near_rh_companies').select('id,name').order('name'),
+    authClient.from('near_rh_company_records').select('company_id,version,payload')
+  ]);
+  if (companies.error || records.error) throw new Error('Não foi possível carregar os registros da nuvem.');
+  const directory = new Map(companies.data.filter(item => !isRemovedCompany(item.name)).map(item => [item.id, item.name]));
+  return {directory, ...unpackCloud(records.data, directory)};
+}
+
+function displayCloud(snapshot) {
+  availableCompanies = snapshot.directory;
+  cloudVersions = snapshot.versions;
+  records = snapshot.nextRecords;
+  modules = snapshot.nextModules;
+  if (!availableCompanies.has(companyKey(activeCompany))) {
+    if (activeCompany) lockVault();
+    activeCompany = '';
+  }
+  byId('manageCompanies').hidden = !cloudAdmin;
+  byId('import').hidden = !cloudAdmin;
+  byId('workspaceEmpty').textContent = availableCompanies.size ?
+    'Selecione uma empresa para abrir as áreas de trabalho.' :
+    'Sua conta ainda não tem empresa vinculada.';
+  renderWorkspace();
+}
+
+function cloudPayload(company, list, data) {
+  const onlyCompany = items => items.filter(item => belongsToCompany(item, company));
+  const scoped = emptyModules();
+  for (const name of sharedLists) scoped[name] = onlyCompany(data[name]);
+  return {records: onlyCompany(list), modules: scoped};
+}
+
+async function saveCloud(nextRecords, nextModules) {
+  if (!cloudUser || cloudBusy) throw new Error('Aguarde a operação atual terminar.');
+  const user = cloudUser;
+  const revision = authCheck;
+  const changes = [];
+  for (const [id, company] of availableCompanies) {
+    const payload = cloudPayload(company, nextRecords, nextModules);
+    if (JSON.stringify(payload) !== JSON.stringify(cloudPayload(company, records, modules))) {
+      changes.push({company_id: id, version: cloudVersions.get(id) ?? 0, payload});
+    }
+  }
+  if (!changes.length) return;
+  cloudBusy = true;
+  try {
+    const {data, error} = await authClient.rpc('near_rh_save_records', {changes});
+    if (user !== cloudUser || revision !== authCheck) throw new Error('A sessão mudou. Atualize os registros.');
+    if (error?.code === '40001') throw new Error('Outra pessoa alterou esses dados. Copie sua edição, feche o formulário e clique em Atualizar registros antes de tentar de novo.');
+    if (error || data?.length !== changes.length) throw new Error('O salvamento na nuvem falhou. Atualize para conferir antes de tentar de novo.');
+    byId('cloudStatus').textContent = '';
+    for (const row of data) cloudVersions.set(row.company_id, row.version);
+    records = nextRecords;
+    modules = nextModules;
+    renderWorkspace();
+  } finally {
+    cloudBusy = false;
+  }
+}
+
+byId('refreshCloud').addEventListener('click', async () => {
+  if (cloudBusy || !cloudUser) return;
+  const revision = authCheck;
+  cloudBusy = true;
+  try {
+    const snapshot = await fetchCloud();
+    if (revision !== authCheck) return;
+    displayCloud(snapshot);
+    byId('cloudStatus').textContent = 'Registros atualizados.';
+  } catch (error) {
+    if (revision === authCheck) byId('cloudStatus').textContent = error.message;
+  } finally {
+    cloudBusy = false;
+  }
+});
+
+const loginForm = byId('loginForm');
+const loginFeedback = byId('loginFeedback');
+const signInButton = byId('signIn');
+const loginPassword = byId('loginPassword');
+let authClient;
+let authCheck = 0;
+
+function showLogin(message = '') {
+  authCheck++;
+  cloudUser = '';
+  cloudAdmin = false;
+  availableCompanies = new Map();
+  cloudVersions = new Map();
+  records = [];
+  modules = emptyModules();
+  activeCompany = '';
+  directoryOpen = false;
+  byId('cloudStatus').textContent = '';
+  byId('rhWorkspace').hidden = true;
+  byId('accountBar').hidden = true;
+  byId('loginScreen').hidden = false;
+  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+  lockVault();
+  loginPassword.value = '';
+  renderWorkspace();
+  loginFeedback.textContent = message;
+}
+
+async function authorizeSession(session) {
+  const check = ++authCheck;
+  try {
+    const {data: {user}, error} = await authClient.auth.getUser();
+    if (check !== authCheck) return;
+    if (error || !user || user.id !== session.user.id) {
+      showLogin('Sessão inválida. Entre novamente.');
+      return;
+    }
+    const {data, error: accessError} = await authClient.from('near_rh_access')
+      .select('user_id,is_admin').eq('user_id', user.id).maybeSingle();
+    if (check !== authCheck) return;
+    if (accessError || !data) {
+      showLogin(accessError ? 'Não foi possível verificar a autorização. Tente novamente.' : 'Esta conta ainda não tem acesso ao NEAR RH.');
+      return;
+    }
+    const snapshot = await fetchCloud();
+    if (check !== authCheck) return;
+    cloudUser = user.id;
+    cloudAdmin = data.is_admin === true;
+    displayCloud(snapshot);
+    byId('accountEmail').textContent = user.email || 'Conta autorizada';
+    byId('loginScreen').hidden = true;
+    byId('accountBar').hidden = false;
+    byId('rhWorkspace').hidden = false;
+    renderWorkspace();
+  } catch {
+    if (check === authCheck) showLogin('Falha de conexão. Tente novamente.');
+  }
+}
+
+async function startAuth() {
+  if (!window.supabase?.createClient) {
+    showLogin('Não foi possível carregar o login. Verifique a conexão e recarregue a página.');
+    return;
+  }
+  try {
+    authClient = window.supabase.createClient('https://potwftqyyitnuqdkceex.supabase.co', 'sb_publishable_tZ36eioB5Vd7Dp0mWweM6g_P3TOwuXn', {
+      auth: {storage: sessionStorage, detectSessionInUrl: false}
+    });
+    authClient.auth.onAuthStateChange((event, session) => {
+      if (!session && event !== 'INITIAL_SESSION') showLogin();
+      if (session && event === 'INITIAL_SESSION') {
+        setTimeout(() => authorizeSession(session), 0);
+      }
+    });
+    signInButton.disabled = false;
+  } catch {
+    showLogin('Não foi possível iniciar o login. Recarregue a página.');
+  }
+}
+
+loginForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!authClient || signInButton.disabled) return;
+  signInButton.disabled = true;
+  loginFeedback.textContent = 'Verificando acesso…';
+  try {
+    const {data, error} = await authClient.auth.signInWithPassword({
+      email: byId('loginEmail').value.trim(), password: loginPassword.value
+    });
+    if (error || !data.session) {
+      showLogin(!error?.status || error.status >= 500 ?
+        'Não foi possível conectar ao serviço de login. Tente novamente.' : 'Não foi possível entrar. Confira o e-mail e a senha.');
+      return;
+    }
+    await authorizeSession(data.session);
+  } catch {
+    showLogin('Falha de conexão. Tente novamente.');
+  } finally {
+    loginPassword.value = '';
+    signInButton.disabled = false;
+  }
+});
+
+byId('signOut').addEventListener('click', async () => {
+  showLogin('Encerrando sessão…');
+  signInButton.disabled = true;
+  try {
+    const {error} = await authClient.auth.signOut({scope: 'local'});
+    if (error) throw error;
+    showLogin();
+  } catch {
+    showLogin('Não foi possível encerrar a sessão no servidor. Feche esta aba.');
+  } finally {
+    signInButton.disabled = false;
+  }
+});
+
+startAuth();
+
 </script>
 </body>
 </html>
