@@ -211,8 +211,8 @@ input[readonly] { background: var(--bg); }
 <div class="metric"><strong id="hired">0</strong><span>Contratados</span></div>
 </section>
 <section class="board" aria-label="Lista de candidatos">
-<div class="controls"><input id="search" type="search" placeholder="Buscar nome, empresa, vaga ou responsável" aria-label="Buscar candidatos"><select id="jobFilter" aria-label="Filtrar por vaga"></select><select id="stageFilter" aria-label="Filtrar por etapa"></select></div>
-<div class="table-wrap"><table><thead><tr><th scope="col">Candidato</th><th scope="col">Empresa</th><th scope="col">Vaga</th><th scope="col">Data do contato</th><th scope="col">Entrevista</th><th scope="col">Etapa</th><th scope="col">Próximo retorno</th><th scope="col">Ficha</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="controls"><input id="search" type="search" placeholder="Buscar nome, vaga, área ou responsável" aria-label="Buscar candidatos"><select id="jobFilter" aria-label="Filtrar por vaga"></select><select id="stageFilter" aria-label="Filtrar por etapa"></select><select id="candidateStatusFilter" aria-label="Filtrar por status"></select></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Candidato</th><th scope="col">Empresa</th><th scope="col">Vaga</th><th scope="col">Data do contato</th><th scope="col">Entrevista</th><th scope="col">Etapa</th><th scope="col">Status</th><th scope="col">Próximo retorno</th><th scope="col">Ficha</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div class="toolbar bottom"><small id="count"></small><div class="actions"><button id="export">Baixar backup</button><button id="import">Importar backup</button><input type="file" id="backup" accept=".json,application/json" hidden></div></div>
 </section>
 <p class="feedback" id="feedback" role="status"></p>
@@ -299,13 +299,33 @@ input[readonly] { background: var(--bg); }
 <label>Empresa atendida <input name="company" readonly></label>
 <label>Vaga <input name="job" required maxlength="150" list="jobs"></label><datalist id="jobs"></datalist>
 <label>Telefone <input name="phone" type="tel" maxlength="40"></label>
+<label>E-mail <input name="candidateEmail" type="email" maxlength="180"></label>
+<label>Cidade/UF <input name="candidateCity" maxlength="120"></label>
+<label>Área <input name="candidateArea" maxlength="120"></label>
 <label>Responsável <input name="owner" maxlength="120"></label>
 <label>Data em que foi chamado <input name="called" type="date"></label>
 <label>Data da entrevista <input name="interview" type="date"></label>
 <label>Etapa <select name="stage"></select></label>
+<label>Etapa detalhada <input name="candidateStageDetail" maxlength="150" list="candidateStageDetails"></label>
+<datalist id="candidateStageDetails"><option>Triagem curricular</option><option>Entrevista com RH</option><option>Entrevista com gestor</option><option>Avaliação Psico/testes</option><option>Avaliação final</option></datalist>
+<label>Status geral <select name="candidateStatus"></select></label>
+<label>Agendamento ou última atualização <input name="candidateUpdateNote" maxlength="240" placeholder="Ex. Entrevista às 14h"></label>
 <label>Data do próximo retorno <input name="followup" type="date"></label>
 <label class="wide">Próxima ação <input name="action" maxlength="220" placeholder="Ex. confirmar entrevista"></label>
 <label class="wide" id="reasonLabel">Motivo do encerramento <textarea name="reason" rows="2" maxlength="1500" placeholder="Descreva o motivo de forma objetiva e relacionada à vaga."></textarea></label>
+</div></fieldset>
+<fieldset><legend>Currículo e perfil profissional</legend><div class="grid">
+<label>Data de recebimento do currículo <input name="candidateReceived" type="date"></label>
+<label>ID de origem <input name="candidateSourceId" readonly></label>
+<label>Escolaridade <input name="candidateEducation" maxlength="160"></label>
+<label>Última empresa <input name="candidateLastCompany" maxlength="160"></label>
+<label>Pretensão salarial <input name="candidateSalary" maxlength="100"></label>
+<label>Disponibilidade <input name="candidateAvailability" maxlength="180"></label>
+<label>Nome do arquivo de currículo <input name="candidateResumeFile" maxlength="240"></label>
+<label>Link do currículo <input name="candidateResumeUrl" type="url" maxlength="1500" placeholder="https://"></label>
+<a id="openCandidateResume" target="_blank" rel="noopener noreferrer" hidden>Abrir currículo</a>
+<label class="wide">Experiência profissional <textarea name="candidateExperience" rows="3" maxlength="3000"></textarea></label>
+<label class="wide">Observações do processo seletivo <textarea name="candidateNotes" rows="3" maxlength="3000"></textarea></label>
 </div></fieldset>
 <fieldset><legend>Resultados das avaliações</legend><div class="grid">
 <label>AC <textarea name="ac" rows="2" maxlength="1500"></textarea></label>
@@ -448,7 +468,12 @@ const fields = ['name', 'job', 'phone', 'owner', 'called', 'interview', 'stage',
 const bfpFields = ['bfpNeuroticismo', 'bfpExtroversao', 'bfpSocializacao', 'bfpRealizacao', 'bfpAbertura'];
 const reportFields = ['reportRequester', 'reportPurpose', 'reportPeriod', 'reportAge', 'reportEducation', 'reportIssue',
   'reportProfessional', 'reportCrp', 'reportAnalysis', 'reportConclusion'];
-const optionalCandidateFields = [...bfpFields, ...reportFields];
+const recruitingFields = ['candidateEmail', 'candidateCity', 'candidateArea', 'candidateStageDetail',
+  'candidateStatus', 'candidateUpdateNote', 'candidateReceived', 'candidateSourceId', 'candidateEducation',
+  'candidateLastCompany', 'candidateSalary', 'candidateAvailability', 'candidateResumeFile', 'candidateResumeUrl',
+  'candidateExperience', 'candidateNotes'];
+const candidateStatuses = ['Em andamento', 'Aprovado', 'Contratado', 'Reprovado', 'Desistência', 'Banco de talentos', 'Pausado'];
+const optionalCandidateFields = [...bfpFields, ...reportFields, ...recruitingFields];
 const candidateFields = [...fields, ...optionalCandidateFields];
 const companyName = value => value.trim().replace(/\s+/g, ' ').normalize('NFC');
 const companyKey = value => {
@@ -482,7 +507,7 @@ function decode(raw) {
         !record.history.every(item => item && typeof item.text === 'string' && Number.isFinite(Date.parse(item.date)))) {
       throw new Error('Ficha inválida no backup.');
     }
-    for (const name of ['called', 'interview', 'followup']) {
+    for (const name of ['called', 'interview', 'followup', 'candidateReceived']) {
       const date = record[name];
       if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
           !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)) {
@@ -504,7 +529,8 @@ const commit = next => saveCloud(next, modules);
 const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const displayDate = value => value ? value.split('-').reverse().join('/') : '—';
 const currentDate = () => new Date().toLocaleDateString('sv-SE');
-const isActive = record => !closed.includes(record.stage) && record.stage !== 'Banco de talentos';
+const isActive = record => !closed.includes(record.stage) && record.stage !== 'Banco de talentos' &&
+  (!record.candidateStatus || ['Em andamento', 'Aprovado'].includes(record.candidateStatus));
 const isDue = (record, today) => !closed.includes(record.stage) && record.followup && record.followup <= today;
 
 function setOptions(select, values, placeholder) {
@@ -530,16 +556,17 @@ function render() {
   const query = normalize(byId('search').value.trim());
   const job = byId('jobFilter').value;
   const stage = byId('stageFilter').value;
+  const status = byId('candidateStatusFilter').value;
   const matches = scopedRecords.filter(record =>
-    (!job || record.job === job) && (!stage || record.stage === stage) &&
-    normalize([record.name, record.company, record.job, record.owner].join(' ')).includes(query)
+    (!job || record.job === job) && (!stage || record.stage === stage) && (!status || record.candidateStatus === status) &&
+    normalize([record.name, record.company, record.job, record.candidateArea, record.owner].join(' ')).includes(query)
   ).sort((a,b) => b.called.localeCompare(a.called) || a.name.localeCompare(b.name, 'pt-BR'));
   const body = byId('rows');
   body.replaceChildren();
   byId('count').textContent = matches.length + ' de ' + scopedRecords.length + ' candidaturas';
   if (!matches.length) {
     const cell = body.insertRow().insertCell();
-    cell.colSpan = 8;
+    cell.colSpan = 9;
     cell.className = 'empty muted';
     cell.textContent = records.length ? 'Nenhum candidato corresponde aos filtros.' : 'Cadastre o primeiro candidato para começar.';
   }
@@ -552,8 +579,9 @@ function render() {
     row.insertCell().textContent = displayDate(record.interview);
     const badge = document.createElement('span');
     badge.className = 'badge';
-    badge.textContent = record.stage;
+    badge.textContent = record.candidateStageDetail || record.stage;
     row.insertCell().append(badge);
+    row.insertCell().textContent = record.candidateStatus || '—';
     const followup = row.insertCell();
     followup.textContent = displayDate(record.followup);
     if (isDue(record, today)) followup.className = 'overdue';
@@ -575,6 +603,7 @@ function openEditor(record) {
   form.reset();
   candidateFields.forEach(name => { field(name).value = record?.[name] ?? (name === 'stage' ? stages[0] : ''); });
   field('company').value = activeCompany;
+  updateResumeLink();
   updateJobSuggestions();
   byId('editorTitle').textContent = record ? 'Ficha do candidato' : 'Novo candidato';
   byId('remove').hidden = !record;
@@ -592,6 +621,23 @@ function openEditor(record) {
   field('name').focus();
 }
 
+function candidateResumeUrl(value) {
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function updateResumeLink() {
+  const url = candidateResumeUrl(field('candidateResumeUrl').value.trim());
+  const link = byId('openCandidateResume');
+  link.hidden = !url;
+  if (url) link.href = url;
+  else link.removeAttribute('href');
+}
+
 function updateJobSuggestions() {
   const company = companyKey(field('company').value);
   const jobs = [...new Set(records.filter(record => companyKey(record.company) === company).map(record => record.job))];
@@ -601,12 +647,18 @@ function updateJobSuggestions() {
 
 setOptions(field('stage'), stages);
 setOptions(byId('stageFilter'), stages, 'Todas as etapas');
+setOptions(field('candidateStatus'), candidateStatuses, 'Sem status');
+setOptions(byId('candidateStatusFilter'), candidateStatuses, 'Todos os status');
 
 byId('new').addEventListener('click', () => openEditor());
 byId('search').addEventListener('input', render);
-for (const id of ['jobFilter', 'stageFilter']) byId(id).addEventListener('change', render);
+for (const id of ['jobFilter', 'stageFilter', 'candidateStatusFilter']) byId(id).addEventListener('change', render);
 byId('cancel').addEventListener('click', () => editor.close());
-field('stage').addEventListener('change', updateReason);
+field('stage').addEventListener('change', () => {
+  field('candidateStageDetail').value = '';
+  updateReason();
+});
+field('candidateResumeUrl').addEventListener('input', updateResumeLink);
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
@@ -617,6 +669,10 @@ form.addEventListener('submit', async event => {
     byId('formFeedback').textContent = 'Preencha nome, empresa, vaga e o motivo quando obrigatório.';
     return;
   }
+  if (values.candidateResumeUrl && !candidateResumeUrl(values.candidateResumeUrl)) {
+    byId('formFeedback').textContent = 'Use um link de currículo que comece com https:// ou http://.';
+    return;
+  }
   if (generateReport && !values.reportConclusion) {
     byId('formFeedback').textContent = 'Preencha a conclusão do profissional para gerar o relatório.';
     field('reportConclusion').focus();
@@ -625,7 +681,12 @@ form.addEventListener('submit', async event => {
   const history = [...(selected?.history ?? [])];
   const date = new Date().toISOString();
   if (!selected) history.push({date, text: 'Candidatura cadastrada · ' + values.stage});
-  else if (selected.stage !== values.stage) history.push({date, text: selected.stage + ' → ' + values.stage});
+  else if (selected.stage !== values.stage || (selected.candidateStageDetail || '') !== values.candidateStageDetail) {
+    history.push({date, text: (selected.candidateStageDetail || selected.stage) + ' → ' + (values.candidateStageDetail || values.stage)});
+  }
+  if (selected && (selected.candidateStatus || '') !== values.candidateStatus) {
+    history.push({date, text: 'Status alterado para ' + (values.candidateStatus || 'sem status')});
+  }
   const note = field('note').value.trim();
   if (note) history.push({date, text: note});
   try {
@@ -849,6 +910,7 @@ byId('workspaceCompany').addEventListener('change', event => {
   activeCompany = event.target.value;
   directoryOpen = false;
   byId('jobFilter').value = '';
+  byId('candidateStatusFilter').value = '';
   byId('climateYear').value = '';
   byId('importYear').value = '';
   byId('feedback').textContent = '';
@@ -1358,7 +1420,7 @@ function openCandidateReport(record) {
     ['Entrevista solicitada por', record.reportRequester || record.company],
     ['Finalidade', record.reportPurpose || 'Avaliação Psicológica Admissional'],
     ['Data / Período do exame', record.reportPeriod || (record.interview && displayDate(record.interview))],
-    ['Nome', record.name], ['Idade', record.reportAge], ['Escolaridade', record.reportEducation], ['Função', record.job]
+    ['Nome', record.name], ['Idade', record.reportAge], ['Escolaridade', record.reportEducation || record.candidateEducation], ['Função', record.job]
   ];
   for (const [label, value] of details) {
     if (!value) continue;
