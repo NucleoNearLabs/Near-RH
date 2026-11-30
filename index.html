@@ -169,12 +169,22 @@ input[readonly] { background: var(--bg); }
 .login-shell input { min-width:0; }
 .login-shell .feedback { margin:12px 0 0; }
 .login-shell .feedback:empty { margin:0; }
+.climate-response-form { display:grid; gap:14px; }
+.climate-response-form label { font-weight:600; }
+.climate-response-form button { justify-self:start; }
+#employeeClimate { max-width:760px; padding-top:20px; }
+#employeeClimateList h3 { margin-top:0; }
+.health-selector { display:grid; gap:12px; margin:0 0 16px; }
+.health-selector label { max-width:540px; }
+.health-selector .actions { margin:0; }
+#healthHistory .table-wrap { margin-top:10px; }
+#clinicalHealth > .notice { margin-bottom:12px; }
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><h1><strong>NEAR</strong> RH</h1>
-    <div id="accountBar" hidden><span id="accountEmail"></span><button type="button" id="signOut">Sair</button></div>
+    <div id="accountBar" hidden><span id="accountEmail"></span><button type="button" id="employeeClimateLink" hidden>Responder pesquisa de clima</button><button type="button" id="signOut">Sair</button></div>
   </div>
 </header>
 <section class="board login-shell" id="loginScreen" aria-labelledby="loginTitle">
@@ -187,6 +197,11 @@ input[readonly] { background: var(--bg); }
 <p class="feedback" id="loginFeedback" role="status"></p>
 <noscript>Ative o JavaScript para entrar no sistema.</noscript>
 </section>
+<main id="employeeClimate" hidden>
+<div class="toolbar"><h2>Pesquisa de clima</h2><button id="employeeClimateBack" type="button" hidden>Voltar ao painel</button></div>
+<p class="notice muted">Pesquisa identificada. Seu e-mail fica vinculado às respostas, que podem ser consultadas pela administração do NEAR RH.</p>
+<div id="employeeClimateList"></div>
+</main>
 <main id="rhWorkspace" hidden>
 <div class="workspace-picker">
 <label>Empresa atendida <select id="workspaceCompany"></select></label>
@@ -204,15 +219,25 @@ input[readonly] { background: var(--bg); }
 <p id="workspaceEmpty" class="board bottom">Selecione uma empresa para abrir as áreas de trabalho.</p>
 <section id="candidates" hidden>
 <div class="toolbar"><h2>Recrutamento e seleção</h2><button class="primary" id="new">+ Novo candidato</button></div>
-<p class="notice muted">As candidaturas são compartilhadas com as contas autorizadas para esta empresa.</p>
+<nav class="actions" aria-label="Atalhos de recrutamento">
+<button type="button" id="jumpVacancies">Abertura de vagas</button>
+<button type="button" id="jumpCandidates">Lista de candidatos</button>
+</nav>
 
+<section class="board bottom" aria-labelledby="vacancyTitle">
+<div class="toolbar"><h3 id="vacancyTitle" tabindex="-1">Abertura de vagas</h3><button type="button" class="primary" id="vacancyNew">+ Abrir vaga</button></div>
+<div class="controls"><input id="vacancySearch" type="search" placeholder="Buscar cargo, área ou solicitante" aria-label="Buscar vagas"><select id="vacancyFilter" aria-label="Filtrar vagas por status"></select></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Cargo</th><th scope="col">Área</th><th scope="col">Posições</th><th scope="col">Abertura</th><th scope="col">Prazo</th><th scope="col">Status</th><th scope="col">Ficha</th></tr></thead><tbody id="vacancyRows"></tbody></table></div>
+<p id="vacancyStatus" class="feedback" role="status"></p>
+</section>
 <section class="metrics" aria-label="Indicadores da seleção de empresas">
 <div class="metric"><strong id="total">0</strong><span>Candidaturas</span></div>
 <div class="metric"><strong id="active">0</strong><span>Em andamento</span></div>
 <div class="metric"><strong id="due">0</strong><span>Retornos até hoje</span></div>
 <div class="metric"><strong id="hired">0</strong><span>Contratados</span></div>
 </section>
-<section class="board" aria-label="Lista de candidatos">
+<section class="board" aria-labelledby="candidateListTitle">
+<h3 id="candidateListTitle" tabindex="-1">Lista de candidatos</h3>
 <div class="controls"><input id="search" type="search" placeholder="Buscar nome, vaga, área ou responsável" aria-label="Buscar candidatos"><select id="jobFilter" aria-label="Filtrar por vaga"></select><select id="stageFilter" aria-label="Filtrar por etapa"></select><select id="candidateStatusFilter" aria-label="Filtrar por status"></select></div>
 <div class="table-wrap"><table class="candidate-table"><thead><tr><th scope="col">Candidato</th><th scope="col" class="candidate-company">Empresa</th><th scope="col">Vaga</th><th scope="col">Data do contato</th><th scope="col">Entrevista</th><th scope="col">Etapa</th><th scope="col">Status</th><th scope="col">Próximo retorno</th><th scope="col">Ficha</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div class="toolbar bottom"><small id="count"></small><div class="actions"><button id="export">Baixar backup</button><button id="import">Importar backup</button><input type="file" id="backup" accept=".json,application/json" hidden></div></div>
@@ -226,6 +251,26 @@ input[readonly] { background: var(--bg); }
 <p class="notice muted">Importe uma tabela de respostas do formulário ou uma tabela HTML com tema, resposta e quantidade. O sistema guarda as contagens das perguntas fechadas.</p>
 <div class="controls"><label>Ano exibido <select id="climateYear"></select></label>
 <label>Ano da pesquisa para importar <input id="importYear" type="number" min="1900" max="2100" placeholder="Detectar pelo arquivo"></label></div>
+<section id="identifiedClimate" class="board bottom" hidden aria-labelledby="identifiedClimateTitle">
+<div class="toolbar"><h3 id="identifiedClimateTitle">Pesquisa identificada no NEAR RH</h3><button type="button" id="refreshClimateCycles">Atualizar respostas</button></div>
+<div class="controls">
+<label>Ano do ciclo <input id="identifiedYear" type="number" min="1900" max="2100"></label>
+<button type="button" class="primary" id="createClimateCycle">Abrir pesquisa</button>
+</div>
+<p id="identifiedStatus" role="status"></p>
+<div id="cycleControls" hidden>
+<div class="actions">
+<button type="button" id="closeClimateCycle">Encerrar pesquisa</button>
+<button type="button" id="publishClimateSummary">Publicar resultados agrupados e sugerir ações</button>
+</div>
+<p id="identifiedCount" class="muted"></p>
+<form id="climateParticipants" class="controls">
+<label>E-mails de acesso dos participantes <textarea id="participantEmails" rows="2" placeholder="Separe os e-mails por vírgula ou quebra de linha" required></textarea></label>
+<button type="submit">Incluir participantes</button>
+</form>
+<div class="table-wrap"><table><thead><tr><th scope="col">E-mail</th><th scope="col">Envio</th><th scope="col">Respostas</th></tr></thead><tbody id="identifiedRows"></tbody></table></div>
+</div>
+</section>
 <div id="climateSummary"></div>
 <section class="board climate-actions">
 <div class="toolbar"><h3>Plano de ação</h3><button id="climateNew">+ Nova ação</button></div>
@@ -235,9 +280,20 @@ input[readonly] { background: var(--bg); }
 </section>
 <section id="health" hidden>
 <div class="toolbar"><h2>Saúde do Colaborador</h2></div>
-<p class="notice muted">Área privativa. O prontuário fica criptografado neste navegador, com uma senha própria para cada empresa.</p>
+<div class="board health-selector">
+<label for="employeeLookup">Colaborador <input id="employeeLookup" type="search" list="employeeSuggestions" placeholder="Digite ou selecione um nome" autocomplete="off"></label>
+<datalist id="employeeSuggestions"></datalist>
+<div class="actions" role="group" aria-label="Áreas da ficha">
+<button type="button" id="showWeekly" class="primary" aria-controls="staff" aria-pressed="true">Acompanhamento do colaborador</button>
+<button type="button" id="showClinical" aria-controls="clinicalHealth" aria-pressed="false">Prontuário psicológico</button>
+</div>
+</div>
+<section id="clinicalHealth" hidden aria-label="Prontuário psicológico">
+<p id="clinicalDenied" class="notice" hidden>Esta área está disponível para contas com permissão de Psicologia.</p>
+<div id="clinicalContents">
+<p class="notice muted">O prontuário fica criptografado neste navegador. Use a senha própria da empresa para desbloquear.</p>
 <form id="vaultAccess" class="board controls">
-<label>Senha do prontuário <input id="vaultPassword" autocomplete="current-password" type="password" minlength="12" required></label>
+<label>Senha do prontuário (mínimo de 12 caracteres) <input id="vaultPassword" autocomplete="current-password" type="password" minlength="12" required></label>
 <label id="vaultConfirmLabel">Confirme a senha <input id="vaultConfirm" autocomplete="new-password" type="password" minlength="12" required></label>
 <button class="primary" id="vaultUnlock" type="submit">Desbloquear prontuário</button>
 </form>
@@ -248,21 +304,21 @@ input[readonly] { background: var(--bg); }
 <button id="vaultLock">Bloquear</button>
 </div></div>
 <div class="controls bottom">
-<label>Colaborador <input type="search" id="healthSearch" placeholder="Buscar pelo nome"></label>
 <label>Ano do relatório <input id="healthYear" type="number" min="1900" max="2100"></label>
 <button id="healthReport">Emitir relatório gerencial</button>
 </div>
 <div class="table-wrap"><table><thead><tr><th>Data</th><th>Colaborador</th><th>Profissional</th><th>Registro</th></tr></thead><tbody id="healthRows"></tbody></table></div>
 </div>
+</div>
+</section>
 <section id="staff" class="health-followup" aria-labelledby="staffTitle">
-<div class="toolbar"><h3 id="staffTitle">Acompanhamento semanal</h3><button class="primary" id="staffNew">+ Novo acompanhamento</button></div>
-<p class="notice muted">Registre o andamento da semana e combine os próximos passos com cada funcionário.</p>
-<div class="board">
+<div class="toolbar"><h3 id="staffTitle">Acompanhamento do colaborador</h3><button class="primary" id="staffNew">+ Novo acompanhamento</button></div>
+<p class="notice muted">Registre o andamento e combine os próximos passos com cada colaborador.</p>
+<div class="board" id="healthHistory">
 <div class="controls">
 <label>Semana de referência<input type="date" id="staffWeek"></label>
-<label>Funcionário ou setor<input type="search" id="staffSearch" placeholder="Buscar por nome ou setor"></label>
 <label>Situação<select id="staffStatusFilter"></select></label>
-<button id="staffAll">Todas as semanas</button>
+<button type="button" id="staffAll">Limpar filtros</button>
 </div>
 <div class="table-wrap"><table><thead><tr><th>Semana de</th><th>Funcionário</th><th>Setor</th><th>Próxima ação</th><th>Prazo</th><th>Situação</th><th>Registro</th></tr></thead><tbody id="staffRows"></tbody></table></div>
 </div>
@@ -461,9 +517,40 @@ input[readonly] { background: var(--bg); }
 </div>
 </form>
 </dialog>
+<dialog id="inPersonClimateEditor" aria-labelledby="inPersonClimateTitle">
+<h2 id="inPersonClimateTitle">Registrar respostas presenciais</h2>
+<p id="inPersonClimateParticipant"></p>
+<div id="inPersonClimateForm"></div>
+<div class="actions"><button type="button" id="cancelInPersonClimate">Fechar</button></div>
+</dialog>
 <dialog id="reportEditor" aria-labelledby="reportTitle">
 <article id="reportBody"></article>
 <div class="actions"><button id="reportClose">Fechar</button><button id="reportPrint" class="primary">Imprimir / salvar PDF</button></div>
+</dialog>
+<dialog id="vacancyEditor" aria-labelledby="vacancyHeading">
+<form id="vacancyForm">
+<h2 id="vacancyHeading">Abertura de vaga</h2>
+<p id="vacancyCompany" class="muted"></p>
+<div class="grid">
+<label>Cargo <input name="role" required maxlength="120"></label>
+<label>Área <input name="department" required maxlength="120"></label>
+<label>Solicitante <input name="requester" required maxlength="120"></label>
+<label>Quantidade de posições <input name="headcount" type="number" min="1" max="999" required></label>
+<label>Data da solicitação <input name="opened" type="date" required></label>
+<label>Prazo desejado <input name="deadline" type="date"></label>
+<label>Motivo <select name="reason" required><option value="">Selecione</option><option>Aumento de quadro</option><option>Substituição</option><option>Temporária ou sazonal</option><option>Outro</option></select></label>
+<label>Status <select name="status" required></select></label>
+<label>Tipo de contratação <input name="contract" maxlength="120" placeholder="Ex.: CLT, estágio"></label>
+<label>Faixa salarial <input name="salary" maxlength="120"></label>
+<label>Jornada e horário <input name="schedule" maxlength="160"></label>
+<label>Local e modalidade de trabalho <input name="location" maxlength="160"></label>
+</div>
+<label>Atividades do cargo <textarea name="duties" rows="3" maxlength="2000"></textarea></label>
+<label>Requisitos obrigatórios <textarea name="requirements" rows="3" maxlength="2000"></textarea></label>
+<label>Diferenciais <textarea name="preferred" rows="2" maxlength="1200"></textarea></label>
+<p id="vacancyFeedback" class="feedback" role="alert"></p>
+<div class="actions"><button type="button" id="vacancyCancel">Fechar</button><button type="submit" class="primary" id="vacancySave">Salvar vaga</button></div>
+</form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script>
@@ -817,7 +904,7 @@ backup.addEventListener('change', async () => {
   }
 });
 
-const emptyModules = () => ({staff: [], actions: [], surveys: [], companies: [], training: [], minutes: []});
+const emptyModules = () => ({staff: [], actions: [], surveys: [], companies: [], training: [], minutes: [], vacancies: []});
 let modules = emptyModules();
 const moduleForm = byId('moduleForm');
 const moduleEditor = byId('moduleEditor');
@@ -886,7 +973,8 @@ function decodeModules(data) {
       ({company: companyName(company), year, total, groups, aggregateTable: aggregateTable === true})),
     companies: companies.map(companyName),
     training: decodeJournal('training', data.training ?? []),
-    minutes: decodeJournal('minutes', data.minutes ?? [])
+    minutes: decodeJournal('minutes', data.minutes ?? []),
+    vacancies: decodeVacancies(data.vacancies ?? [])
   };
 }
 
@@ -940,24 +1028,34 @@ function renderWorkspace() {
   renderModules();
   renderHealth();
   renderJournals();
+  renderVacancies();
 }
 
 for (const button of document.querySelectorAll('[data-module]')) {
   button.addEventListener('click', () => {
-    if (activeModule === 'health' && button.dataset.module !== 'health') lockVault();
+    if (activeModule === 'health' && button.dataset.module !== 'health') {
+      lockVault();
+      resetHealthArea();
+    }
     activeModule = button.dataset.module;
     showWorkspace();
     reportModule('');
+    if (activeModule === 'climate') climateAdminAction(async () => {});
   });
 }
 byId('workspaceCompany').addEventListener('change', event => {
   lockVault();
   activeCompany = event.target.value;
+  resetHealthArea();
   directoryOpen = false;
   byId('jobFilter').value = '';
   byId('candidateStatusFilter').value = '';
   byId('climateYear').value = '';
   byId('importYear').value = '';
+  trackedCycles = [];
+  trackedParticipants = [];
+  trackedAnswers = [];
+  if (activeModule === 'climate') climateAdminAction(async () => {});
   byId('feedback').textContent = '';
   reportModule('');
   renderWorkspace();
@@ -1031,18 +1129,25 @@ function addModuleRows(id, list, rowValues, emptyMessage, mode) {
   }
 }
 
-function renderModules() {
+function renderWeekly() {
   const week = weekStart(byId('staffWeek').value);
-  const query = normalize(byId('staffSearch').value.trim());
+  const query = normalize(byId('employeeLookup').value.trim());
   const status = byId('staffStatusFilter').value;
   const staffForCompany = modules.staff.filter(item => belongsToCompany(item, activeCompany));
   const staff = staffForCompany.filter(item => (!week || item.week === week) &&
-    (!status || item.status === status) && normalize(item.employee + ' ' + item.department).includes(query))
+    (!status || item.status === status) && normalize(item.employee).includes(query))
     .sort((a, b) => b.week.localeCompare(a.week) || a.employee.localeCompare(b.employee, 'pt-BR'));
   addModuleRows('staffRows', staff, item => [
     displayDate(item.week), item.employee, item.department, item.nextAction, displayDate(item.deadline), item.status
   ], 'Nenhum acompanhamento para os filtros selecionados.', 'staff');
-  const surveys = modules.surveys.filter(item => belongsToCompany(item, activeCompany));
+  renderEmployeeSuggestions();
+}
+
+function renderModules() {
+  renderWeekly();
+  const staffForCompany = modules.staff.filter(item => belongsToCompany(item, activeCompany));
+  renderClimateAdministration();
+  const surveys = visibleClimateSurveys();
   const yearSelect = byId('climateYear');
   const years = [...new Set(surveys.map(item => item.year).filter(Boolean)
     .concat(modules.actions.filter(item => belongsToCompany(item, activeCompany)).map(item => item.cycle).filter(validYear)))].sort().reverse();
@@ -1068,7 +1173,7 @@ function renderModules() {
   if (!climate) {
     const empty = document.createElement('p');
     empty.className = 'board empty muted';
-    empty.textContent = 'Importe a planilha para visualizar os indicadores.';
+    empty.textContent = 'As respostas enviadas pelo sistema ou importadas aparecem aqui.';
     summary.append(empty);
     return;
   }
@@ -1119,30 +1224,30 @@ function openModule(mode, item = null) {
   const names = [...(staffMode ? staffFields : climateFields), ...commonFields];
   for (const name of names) modField(name).value = item?.[name] ?? '';
   if (!item) {
+    if (staffMode) modField('employee').value = selectedEmployee();
     modField('status').value = statuses[0];
     if (staffMode) modField('week').value = weekStart(byId('staffWeek').value || currentDate());
     else modField('cycle').value = validYear(byId('climateYear').value) ? byId('climateYear').value : currentDate().slice(0, 4);
   }
   modField('nextAction').required = !staffMode;
   byId('actionCompanyLabel').textContent = activeCompany;
-  byId('moduleTitle').textContent = staffMode ? 'Acompanhamento do Colaborador' : 'Ação da pesquisa de clima';
+  byId('moduleTitle').textContent = staffMode ? 'Acompanhamento do colaborador' : 'Ação da pesquisa de clima';
   byId('moduleRemove').hidden = !item;
   byId('moduleFormFeedback').textContent = '';
   moduleEditor.showModal();
 }
 
-byId('staffWeek').value = weekStart(currentDate());
 setOptions(byId('staffStatusFilter'), statuses, 'Todas as situações');
 setOptions(modField('status'), statuses);
 byId('staffWeek').addEventListener('change', () => {
   byId('staffWeek').value = weekStart(byId('staffWeek').value);
-  renderModules();
+  renderWeekly();
 });
-byId('staffSearch').addEventListener('input', renderModules);
-byId('staffStatusFilter').addEventListener('change', renderModules);
+byId('staffStatusFilter').addEventListener('change', renderWeekly);
 byId('staffAll').addEventListener('click', () => {
   byId('staffWeek').value = '';
-  renderModules();
+  byId('staffStatusFilter').value = '';
+  renderWeekly();
 });
 byId('staffNew').addEventListener('click', () => openModule('staff'));
 byId('climateNew').addEventListener('click', () => openModule('actions'));
@@ -1510,8 +1615,7 @@ byId('reportEditor').addEventListener('close', () => byId('reportBody').replaceC
 byId('reportPrint').addEventListener('click', () => window.print());
 byId('climateReport').addEventListener('click', () => {
   const year = byId('climateYear').value;
-  const survey = modules.surveys.find(item => belongsToCompany(item, activeCompany) &&
-    item.year === (year === 'legacy' ? '' : year));
+  const survey = visibleClimateSurveys().find(item => item.year === (year === 'legacy' ? '' : year));
   if (!survey) return;
   openReport('Relatório de pesquisa de clima', activeCompany + ' · ' + (survey.year || 'Ano a definir'));
   reportText('p', (survey.aggregateTable ? 'Maior base por pergunta: ' : 'Respostas agregadas: ') + survey.total);
@@ -1595,12 +1699,18 @@ async function decryptSessions(company, envelope, secret) {
 }
 
 function lockVault() {
+  const lookup = byId('employeeLookup');
+  const searched = normalize(lookup.value.trim());
+  if (searched && vaultSessions.some(item => normalize(item.employee).includes(searched)) &&
+      !modules.staff.some(item => belongsToCompany(item, activeCompany) && normalize(item.employee).includes(searched))) {
+    lookup.value = '';
+    renderWeekly();
+  }
   vaultGeneration++;
   vaultKey = null;
   vaultEnvelope = null;
   vaultSessions = [];
   healthSelected = null;
-  byId('healthSearch').value = '';
   byId('vaultPassword').value = '';
   byId('vaultConfirm').value = '';
   healthForm.reset();
@@ -1610,7 +1720,11 @@ function lockVault() {
 }
 
 function renderHealth() {
-  const unlocked = Boolean(vaultKey);
+  const authorized = Boolean(cloudPsychologist && activeCompany);
+  const unlocked = authorized && Boolean(vaultKey);
+  byId('clinicalDenied').hidden = authorized;
+  byId('clinicalContents').hidden = !authorized;
+  renderEmployeeSuggestions();
   byId('vaultPanel').hidden = !unlocked;
   vaultForm.hidden = unlocked;
   let exists = false;
@@ -1626,7 +1740,7 @@ function renderHealth() {
   const rows = byId('healthRows');
   rows.replaceChildren();
   if (!unlocked) return;
-  const query = normalize(byId('healthSearch').value.trim());
+  const query = normalize(byId('employeeLookup').value.trim());
   const sessions = vaultSessions.filter(item => normalize(item.employee).includes(query))
     .sort((a, b) => b.date.localeCompare(a.date) || a.employee.localeCompare(b.employee, 'pt-BR'));
   if (!sessions.length) {
@@ -1650,7 +1764,7 @@ function openHealth(item = null) {
   healthSelected = item;
   healthForm.reset();
   for (const name of healthFields) healthForm.elements.namedItem(name).value =
-    item?.[name] ?? (name === 'date' ? currentDate() : '');
+    item?.[name] ?? (name === 'date' ? currentDate() : name === 'employee' ? selectedEmployee() : '');
   byId('healthFeedback').textContent = '';
   healthEditor.showModal();
 }
@@ -1662,7 +1776,7 @@ async function accessVault() {
   const confirmation = byId('vaultConfirm');
   const password = passwordInput.value;
   const unlock = byId('vaultUnlock');
-  if (!company || unlock.disabled) return;
+  if (!company || !cloudPsychologist || unlock.disabled) return;
   if (!crypto.subtle) {
     reportModule('Abra o sistema em arquivo local ou em um endereço HTTPS para acessar o prontuário.');
     return;
@@ -1715,7 +1829,45 @@ byId('vaultLock').addEventListener('click', () => {
   lockVault();
   reportModule('Prontuário bloqueado.');
 });
-byId('healthSearch').addEventListener('input', renderHealth);
+function employeeNames() {
+  const names = modules.staff.filter(item => activeCompany && belongsToCompany(item, activeCompany)).map(item => item.employee);
+  if (cloudPsychologist && vaultKey && !byId('clinicalHealth').hidden) {
+    names.push(...vaultSessions.map(item => item.employee));
+  }
+  return [...new Map(names.map(name => [normalize(name.trim()), name])).values()].sort((a,b) => a.localeCompare(b,'pt-BR'));
+}
+
+function renderEmployeeSuggestions() {
+  byId('employeeSuggestions').replaceChildren(...employeeNames().map(name => new Option(name,name)));
+}
+
+function selectedEmployee() {
+  const query = byId('employeeLookup').value.trim();
+  return employeeNames().find(name => normalize(name.trim()) === normalize(query)) ?? '';
+}
+
+function showHealthArea(clinical) {
+  byId('staff').hidden = clinical;
+  byId('clinicalHealth').hidden = !clinical;
+  for (const [id, active] of [['showWeekly', !clinical], ['showClinical', clinical]]) {
+    byId(id).classList.toggle('primary', active);
+    byId(id).setAttribute('aria-pressed', String(active));
+  }
+  if (!clinical && (vaultKey || byId('vaultUnlock').disabled)) lockVault();
+  renderHealth();
+}
+function resetHealthArea() {
+  byId('employeeLookup').value = '';
+  byId('staffWeek').value = '';
+  byId('staffStatusFilter').value = '';
+  showHealthArea(false);
+}
+byId('showWeekly').onclick = () => showHealthArea(false);
+byId('showClinical').onclick = () => showHealthArea(true);
+byId('employeeLookup').oninput = () => {
+  renderWeekly();
+  renderHealth();
+};
 byId('healthNew').addEventListener('click', () => openHealth());
 byId('healthCancel').addEventListener('click', () => healthEditor.close());
 healthEditor.addEventListener('close', () => {
@@ -1935,7 +2087,7 @@ function openSavedJournal(mode, form, item) {
   byId(mode + 'Feedback').textContent = 'Registro salvo. O relatório usa a versão salva.';
 }
 
-const sharedLists = ['staff', 'actions', 'surveys', 'training', 'minutes'];
+const sharedLists = ['staff', 'actions', 'surveys', 'training', 'minutes', 'vacancies'];
 let availableCompanies = new Map();
 let cloudVersions = new Map();
 let cloudUser = '';
@@ -2070,6 +2222,18 @@ function showLogin(message = '') {
   authCheck++;
   cloudUser = '';
   cloudAdmin = false;
+  climateIdentity = null;
+  employeeAssignments = [];
+  trackedCycles = [];
+  trackedParticipants = [];
+  trackedAnswers = [];
+  byId('employeeClimate').hidden = true;
+  byId('employeeClimateLink').hidden = true;
+  byId('employeeClimateList').replaceChildren();
+  byId('identifiedRows').replaceChildren();
+  byId('inPersonClimateForm').replaceChildren();
+  byId('inPersonClimateParticipant').textContent = '';
+  byId('participantEmails').value = '';
   cloudPsychologist = false;
   clinicalByCompany = new Map();
   form.reset();
@@ -2085,6 +2249,7 @@ function showLogin(message = '') {
   byId('loginScreen').hidden = false;
   document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
   lockVault();
+  resetHealthArea();
   loginPassword.value = '';
   renderWorkspace();
   loginFeedback.textContent = message;
@@ -2102,8 +2267,27 @@ async function authorizeSession(session) {
     const {data, error: accessError} = await authClient.from('near_rh_access')
       .select('user_id,is_admin,is_psychologist').eq('user_id', user.id).maybeSingle();
     if (check !== authCheck) return;
-    if (accessError || !data) {
-      showLogin(accessError ? 'Não foi possível verificar a autorização. Tente novamente.' : 'Esta conta ainda não tem acesso ao NEAR RH.');
+    if (accessError) {
+      showLogin('Não foi possível verificar a autorização. Tente novamente.');
+      return;
+    }
+    const assignments = await readOwnClimate(user).catch(error => {
+      if (!data) throw error;
+      return [];
+    });
+    if (check !== authCheck) return;
+    if (!data && !assignments.length) {
+      showLogin('Esta conta ainda não tem acesso ao NEAR RH nem a uma pesquisa de clima.');
+      return;
+    }
+    climateIdentity = {id:user.id, email:(user.email || '').toLowerCase()};
+    employeeAssignments = assignments;
+    byId('accountEmail').textContent = user.email || 'Conta autorizada';
+    byId('employeeClimateLink').hidden = !assignments.length || !data;
+    if (!data) {
+      byId('loginScreen').hidden = true;
+      byId('accountBar').hidden = false;
+      openEmployeeClimate();
       return;
     }
     const snapshot = await fetchCloud(data.is_psychologist === true);
@@ -2180,8 +2364,411 @@ byId('signOut').addEventListener('click', async () => {
   }
 });
 
-startAuth();
+let climateIdentity = null;
+let employeeAssignments = [];
+let trackedCycles = [];
+let trackedParticipants = [];
+let trackedAnswers = [];
+let climateLoading = false;
 
+async function readOwnClimate(user) {
+  const {data, error} = await authClient.from('near_rh_climate_participants')
+    .select('cycle_id,near_rh_climate_cycles(id,company_name,year,is_open)')
+    .eq('email', (user.email || '').toLowerCase());
+  if (error) throw new Error('Não foi possível verificar os convites da pesquisa de clima.');
+  if (!data.length) return [];
+  const responses = await authClient.from('near_rh_climate_answers').select('cycle_id').eq('email', (user.email || '').toLowerCase());
+  if (responses.error) throw new Error('Não foi possível verificar suas respostas.');
+  const sent = new Set(responses.data.map(item => item.cycle_id));
+  return data.map(item => item.near_rh_climate_cycles).filter(Boolean)
+    .map(item => ({...item, submitted: sent.has(item.id)})).sort((a, b) => b.year - a.year);
+}
+
+function openEmployeeClimate() {
+  byId('rhWorkspace').hidden = true;
+  byId('employeeClimate').hidden = false;
+  byId('employeeClimateBack').hidden = !cloudUser;
+  renderEmployeeClimate();
+}
+
+function renderEmployeeClimate() {
+  const cards = employeeAssignments.map(cycle => {
+    const card = document.createElement('section');
+    card.className = 'board bottom';
+    reportText('h3', cycle.company_name + ' · ' + cycle.year, card);
+    if (!cycle.is_open || cycle.submitted) {
+      reportText('p', cycle.submitted ? 'Resposta enviada.' : 'Pesquisa encerrada.', card);
+      return card;
+    }
+    card.append(createClimateResponseForm({
+      cycle, email: climateIdentity.email, method: 'self', onSaved: () => {
+        cycle.submitted = true;
+        renderEmployeeClimate();
+      }
+    }));
+    return card;
+  });
+  byId('employeeClimateList').replaceChildren(...cards);
+}
+
+function createClimateResponseForm({cycle, email, method, onSaved}) {
+  const form = document.createElement('form');
+  form.className = 'climate-response-form';
+  const questions = climateQuestions.map(([question, , answers]) => {
+    const label = document.createElement('label');
+    label.textContent = question;
+    const input = document.createElement('select');
+    input.required = true;
+    setOptions(input, answers, 'Selecione uma resposta');
+    label.append(input);
+    form.append(label);
+    return input;
+  });
+  const submit = document.createElement('button');
+  submit.className = 'primary';
+  submit.type = 'submit';
+  submit.textContent = method === 'in_person' ? 'Salvar respostas presenciais' : 'Enviar respostas';
+  const feedback = reportText('p', '', form);
+  feedback.setAttribute('role', 'status');
+  form.append(submit);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submit.disabled || !climateIdentity) return;
+    const identity = climateIdentity;
+    submit.disabled = true;
+    feedback.textContent = '';
+    try {
+      const result = await authClient.from('near_rh_climate_answers').insert({
+        cycle_id: cycle.id, user_id: identity.id, email, collection_method: method,
+        answers: questions.map(item => item.value)
+      });
+      if (climateIdentity !== identity) return;
+      if (result.error?.code === '23505' && method === 'in_person') {
+        feedback.textContent = 'Este colaborador já tem uma resposta registrada neste ciclo.';
+        return;
+      }
+      if (result.error && result.error.code !== '23505') {
+        feedback.textContent = 'Não foi possível salvar. Verifique se a pesquisa está aberta.';
+        return;
+      }
+      await onSaved();
+    } catch {
+      if (climateIdentity === identity) feedback.textContent = 'Não foi possível concluir a operação. Atualize as respostas para conferir o envio.';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  return form;
+}
+
+const inPersonEditor = byId('inPersonClimateEditor');
+byId('cancelInPersonClimate').addEventListener('click', () => inPersonEditor.close());
+inPersonEditor.addEventListener('close', () => {
+  byId('inPersonClimateForm').replaceChildren();
+  byId('inPersonClimateParticipant').textContent = '';
+});
+
+function openInPersonClimate(cycle, participant) {
+  if (!cloudAdmin || !cycle.is_open) return;
+  byId('inPersonClimateParticipant').textContent = cycle.company_name + ' · ' + cycle.year + ' · ' + participant.email;
+  const form = createClimateResponseForm({cycle, email: participant.email, method: 'in_person', onSaved: async () => {
+    inPersonEditor.close();
+    reportModule('Respostas presenciais registradas.');
+    try {
+      await loadClimateAdministration();
+    } catch {
+      reportModule('Respostas salvas. Clique em Atualizar respostas para ver o registro.');
+    }
+  }});
+  byId('inPersonClimateForm').replaceChildren(form);
+  inPersonEditor.showModal();
+}
+
+function selectedClimateCycle() {
+  const company = companyKey(activeCompany);
+  const year = Number(byId('identifiedYear').value);
+  return trackedCycles.find(item => item.company_id === company && item.year === year);
+}
+
+function identifiedSummaries() {
+  if (!cloudAdmin) return [];
+  return trackedCycles.filter(cycle => cycle.company_id === companyKey(activeCompany)).flatMap(cycle => {
+    const responses = trackedAnswers.filter(result => result.cycle_id === cycle.id);
+    if (!responses.length) return [];
+    const groups = climateQuestions.map(([, , options], index) => options.map(option =>
+      [option, responses.filter(result => result.answers[index] === option).length]).filter(([, count]) => count));
+    return [{company: activeCompany, year: String(cycle.year), total: responses.length, groups,
+      aggregateTable: false, identified: true}];
+  });
+}
+
+function visibleClimateSurveys() {
+  const internal = identifiedSummaries();
+  return [...internal, ...modules.surveys.filter(item => belongsToCompany(item, activeCompany) &&
+    !internal.some(survey => survey.year === item.year))];
+}
+
+function renderClimateAdministration() {
+  const admin = cloudAdmin && Boolean(activeCompany);
+  byId('identifiedClimate').hidden = !admin;
+  if (!admin) return;
+  const cycle = selectedClimateCycle();
+  byId('createClimateCycle').hidden = Boolean(cycle);
+  byId('cycleControls').hidden = !cycle;
+  byId('identifiedStatus').textContent = cycle ? (cycle.is_open ? 'Pesquisa aberta.' : 'Pesquisa encerrada.') : 'Nenhum ciclo aberto para este ano.';
+  const participants = trackedParticipants.filter(item => item.cycle_id === cycle?.id);
+  const answers = trackedAnswers.filter(item => item.cycle_id === cycle?.id);
+  byId('identifiedCount').textContent = answers.length + ' de ' + participants.length + ' respostas enviadas';
+  byId('closeClimateCycle').textContent = cycle?.is_open ? 'Encerrar pesquisa' : 'Reabrir pesquisa';
+  byId('climateParticipants').hidden = !cycle?.is_open;
+  byId('publishClimateSummary').disabled = !answers.length;
+  const rows = participants.map(item => {
+    const response = answers.find(result => result.email === item.email);
+    const row = document.createElement('tr');
+    row.insertCell().textContent = item.email;
+    const origin = response?.collection_method === 'in_person' ? 'Entrevista presencial' : 'Resposta pelo colaborador';
+    row.insertCell().textContent = response ? origin + ' · ' + new Date(response.submitted_at).toLocaleString('pt-BR') : 'Pendente';
+    const field = row.insertCell();
+    if (response) {
+      const button = document.createElement('button');
+      button.textContent = 'Ver respostas';
+      button.addEventListener('click', () => {
+        openReport('Resposta identificada · Pesquisa de clima', cycle.company_name + ' · ' + cycle.year);
+        reportText('p', response.email + ' · ' + origin);
+        climateQuestions.forEach(([question], index) => {
+          reportText('h3', question);
+          reportText('p', response.answers[index]);
+        });
+        byId('reportEditor').showModal();
+      });
+      field.append(button);
+    } else if (cycle.is_open) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Registrar presencialmente';
+      button.setAttribute('aria-label', 'Registrar presencialmente para ' + item.email);
+      button.addEventListener('click', () => openInPersonClimate(cycle, item));
+      field.append(button);
+    }
+    return row;
+  });
+  byId('identifiedRows').replaceChildren(...rows);
+}
+
+async function loadClimateAdministration() {
+  const company = companyKey(activeCompany);
+  if (!cloudAdmin || !company) return;
+  const revision = authCheck;
+  const cycles = await authClient.from('near_rh_climate_cycles').select('id,company_id,company_name,year,is_open').eq('company_id', company);
+  if (cycles.error) throw new Error('Não foi possível carregar as pesquisas.');
+  const ids = cycles.data.map(cycle => cycle.id);
+  let participants = [];
+  let answers = [];
+  if (ids.length) {
+    const results = await Promise.all([
+      authClient.from('near_rh_climate_participants').select('cycle_id,email').in('cycle_id', ids).order('email'),
+      authClient.from('near_rh_climate_answers').select('cycle_id,email,answers,submitted_at,collection_method').in('cycle_id', ids)
+    ]);
+    if (results.some(result => result.error)) throw new Error('Não foi possível carregar os participantes e as respostas.');
+    [participants, answers] = results.map(result => result.data);
+  }
+  if (revision !== authCheck || company !== companyKey(activeCompany)) return;
+  trackedCycles = cycles.data;
+  trackedParticipants = participants;
+  trackedAnswers = answers;
+  renderModules();
+}
+
+async function climateAdminAction(action) {
+  if (climateLoading || !cloudAdmin || !activeCompany) return;
+  reportModule('');
+  const revision = authCheck;
+  const company = activeCompany;
+  climateLoading = true;
+  try {
+    await action();
+    if (revision !== authCheck || company !== activeCompany) return;
+    await loadClimateAdministration();
+  } catch (error) {
+    if (revision === authCheck && company === activeCompany) reportModule(error.message);
+  } finally {
+    climateLoading = false;
+  }
+}
+
+byId('identifiedYear').value = currentDate().slice(0, 4);
+byId('identifiedYear').addEventListener('input', renderClimateAdministration);
+byId('refreshClimateCycles').addEventListener('click', () => climateAdminAction(async () => {}));
+byId('employeeClimateLink').addEventListener('click', openEmployeeClimate);
+byId('employeeClimateBack').addEventListener('click', () => {
+  byId('employeeClimate').hidden = true;
+  byId('rhWorkspace').hidden = false;
+});
+
+byId('createClimateCycle').addEventListener('click', () => climateAdminAction(async () => {
+  const year = byId('identifiedYear').value;
+  if (!validYear(year)) throw new Error('Informe um ano válido para abrir a pesquisa.');
+  if (modules.surveys.some(item => belongsToCompany(item, activeCompany) && item.year === year)) {
+    throw new Error('Já existe uma pesquisa no painel para este ano. Use outro ano para preservar os resultados anteriores.');
+  }
+  const {error} = await authClient.from('near_rh_climate_cycles').insert({
+    company_id: companyKey(activeCompany), company_name: activeCompany, year: Number(year)
+  });
+  if (error) throw new Error('Não foi possível abrir o ciclo. Verifique se já existe uma pesquisa neste ano.');
+}));
+
+byId('climateParticipants').addEventListener('submit', event => {
+  event.preventDefault();
+  climateAdminAction(async () => {
+    const cycle = selectedClimateCycle();
+    if (!cycle?.is_open) throw new Error('Abra a pesquisa antes de incluir os participantes.');
+    const emails = [...new Set(byId('participantEmails').value.toLowerCase().split(/[\s,;]+/).filter(Boolean))];
+    if (!emails.length || emails.length > 500 || emails.some(email => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254)) {
+      throw new Error('Informe de 1 a 500 e-mails válidos.');
+    }
+    const {error} = await authClient.from('near_rh_climate_participants')
+      .upsert(emails.map(email => ({cycle_id:cycle.id,email})), {onConflict:'cycle_id,email',ignoreDuplicates:true});
+    if (error) throw new Error('Não foi possível cadastrar os participantes.');
+    byId('participantEmails').value = '';
+  });
+});
+
+byId('closeClimateCycle').addEventListener('click', () => climateAdminAction(async () => {
+  const cycle = selectedClimateCycle();
+  if (!cycle) return;
+  const {error} = await authClient.from('near_rh_climate_cycles').update({is_open:!cycle.is_open}).eq('id',cycle.id);
+  if (error) throw new Error('Não foi possível alterar o status da pesquisa.');
+}));
+
+byId('publishClimateSummary').addEventListener('click', () => climateAdminAction(async () => {
+  const company = activeCompany;
+  const revision = authCheck;
+  await loadClimateAdministration();
+  if (company !== activeCompany || revision !== authCheck) return;
+  const cycle = selectedClimateCycle();
+  const survey = identifiedSummaries().find(item => item.year === String(cycle?.year));
+  if (!survey) return;
+  const {identified, ...aggregate} = survey;
+  const actions = suggestActions(aggregate, modules.actions);
+  await saveModules({...modules, surveys: [...modules.surveys.filter(item =>
+    !(belongsToCompany(item, aggregate.company) && item.year === aggregate.year)), aggregate],
+    actions: [...modules.actions, ...actions]});
+  byId('climateYear').value = aggregate.year;
+  renderModules();
+  reportModule('Resultados agregados disponibilizados no painel da empresa. ' + actions.length + ' sugestões acrescentadas.');
+}));
+
+
+
+const vacancyLimits = {
+  role:120, department:120, requester:120, headcount:3, opened:10, deadline:10, reason:30, status:30,
+  contract:120, salary:120, schedule:160, location:160, duties:2000, requirements:2000, preferred:1200
+};
+const vacancyFields = Object.keys(vacancyLimits);
+const vacancyStatuses = ['Solicitada', 'Em recrutamento', 'Suspensa', 'Preenchida', 'Cancelada'];
+const vacancyReasons = ['Aumento de quadro', 'Substituição', 'Temporária ou sazonal', 'Outro'];
+
+function validVacancy(item) {
+  return item && typeof item.id === 'string' && item.id && typeof item.company === 'string' &&
+    vacancyFields.every(field => typeof item[field] === 'string' && item[field].length <= vacancyLimits[field]) &&
+    item.role.trim() && item.department.trim() && item.requester.trim() &&
+    /^[1-9][0-9]{0,2}$/.test(item.headcount) && validModuleDate(item.opened) &&
+    (!item.deadline || (validModuleDate(item.deadline) && item.deadline >= item.opened)) &&
+    vacancyStatuses.includes(item.status) && vacancyReasons.includes(item.reason);
+}
+
+function decodeVacancies(list) {
+  if (!Array.isArray(list) || !list.every(validVacancy) ||
+      new Set(list.map(item => JSON.stringify([companyKey(item.company),item.id]))).size !== list.length) {
+    throw new Error('Registro de vaga inválido.');
+  }
+  return list.map(item => ({id:item.id, company:companyName(item.company),
+    ...Object.fromEntries(vacancyFields.map(field => [field,item[field]]))}));
+}
+
+function renderVacancies() {
+  const body = byId('vacancyRows');
+  const search = normalize(byId('vacancySearch').value.trim());
+  const status = byId('vacancyFilter').value;
+  const list = modules.vacancies.filter(item => activeCompany && belongsToCompany(item, activeCompany) &&
+    (!status || item.status === status) && normalize([item.role,item.department,item.requester].join(' ')).includes(search))
+    .sort((a,b) => b.opened.localeCompare(a.opened) || a.role.localeCompare(b.role,'pt-BR'));
+  body.replaceChildren();
+  if (!list.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = 7;
+    cell.textContent = 'Nenhuma vaga para os filtros selecionados.';
+  }
+  for (const item of list) {
+    const row = body.insertRow();
+    for (const value of [item.role,item.department,item.headcount,displayDate(item.opened),displayDate(item.deadline),item.status]) {
+      row.insertCell().textContent = value || '—';
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Abrir';
+    button.setAttribute('aria-label','Abrir vaga de ' + item.role);
+    button.onclick = () => openVacancy(item);
+    row.insertCell().append(button);
+  }
+}
+
+const vacancyDialog = byId('vacancyEditor');
+const vacancyForm = byId('vacancyForm');
+let vacancyContext;
+function openVacancy(item = null) {
+  if (!activeCompany || !cloudUser || cloudBusy) return;
+  vacancyContext = {company:activeCompany, revision:authCheck, original:item};
+  vacancyForm.reset();
+  for (const name of vacancyFields) {
+    const defaults = {opened:currentDate(),headcount:'1',status:vacancyStatuses[0]};
+    vacancyForm.elements.namedItem(name).value = item?.[name] ?? defaults[name] ?? '';
+  }
+  byId('vacancyCompany').textContent = activeCompany;
+  byId('vacancyHeading').textContent = item ? 'Editar vaga' : 'Abertura de vaga';
+  byId('vacancyFeedback').textContent = '';
+  byId('vacancyStatus').textContent = '';
+  vacancyDialog.showModal();
+}
+vacancyForm.elements.namedItem('status').replaceChildren(...vacancyStatuses.map(status => new Option(status)));
+byId('vacancyFilter').replaceChildren(new Option('Todos os status',''), ...vacancyStatuses.map(status => new Option(status)));
+byId('vacancyFilter').addEventListener('change',renderVacancies);
+byId('vacancySearch').addEventListener('input',renderVacancies);
+byId('vacancyNew').onclick = () => openVacancy();
+byId('vacancyCancel').onclick = () => vacancyDialog.close();
+vacancyForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = byId('vacancySave');
+  if (button.disabled || !vacancyContext) return;
+  const {company,revision,original} = vacancyContext;
+  const feedback = byId('vacancyFeedback');
+  try {
+    if (company !== activeCompany || revision !== authCheck || (original && !modules.vacancies.includes(original))) {
+      throw new Error('A empresa ou o registro mudou. Feche o formulário e abra a vaga novamente.');
+    }
+    const item = {id:original?.id ?? crypto.randomUUID(),company,
+      ...Object.fromEntries(vacancyFields.map(field => [field,vacancyForm.elements.namedItem(field).value.trim()]))};
+    if (!validVacancy(item)) throw new Error('Confira os campos obrigatórios e se o prazo é igual ou posterior à abertura.');
+    button.disabled = true;
+    byId('vacancyCancel').disabled = true;
+    await saveModules({...modules,vacancies:original ?
+      modules.vacancies.map(entry => entry === original ? item : entry) : [...modules.vacancies,item]});
+    vacancyDialog.close();
+    byId('vacancyStatus').textContent = 'Vaga salva.';
+  } catch (error) {
+    feedback.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    byId('vacancyCancel').disabled = false;
+  }
+});
+vacancyDialog.addEventListener('cancel',event => {
+  if (byId('vacancySave').disabled) event.preventDefault();
+});
+for (const [button, title] of [['jumpVacancies','vacancyTitle'],['jumpCandidates','candidateListTitle']]) {
+  byId(button).onclick = () => byId(title).focus();
+}
+startAuth();
 </script>
 </body>
 </html>
