@@ -1048,7 +1048,7 @@ function showWorkspace() {
   byId('workspaceEmpty').hidden = hasCompany || directoryOpen;
   byId('companyDirectory').hidden = !directoryOpen;
   for (const button of document.querySelectorAll('[data-module]')) {
-    if (button.dataset.module === 'billing') button.hidden = !cloudAdmin;
+    if (button.dataset.module === 'billing') button.hidden = !hasBillingAccess();
     const active = button.dataset.module === activeModule && !button.hidden;
     button.classList.toggle('primary', active);
     button.setAttribute('aria-pressed', String(active));
@@ -2139,6 +2139,7 @@ let availableCompanies = new Map();
 let cloudVersions = new Map();
 let cloudUser = '';
 let cloudAdmin = false;
+let cloudBillingMember = false;
 let cloudPsychologist = false;
 let clinicalByCompany = new Map();
 let cloudBusy = false;
@@ -2269,6 +2270,7 @@ function showLogin(message = '') {
   authCheck++;
   cloudUser = '';
   cloudAdmin = false;
+  cloudBillingMember = false;
   billingData = null;
   billingEdit = null;
   billingSequence++;
@@ -2320,7 +2322,7 @@ async function authorizeSession(session) {
       return;
     }
     const {data, error: accessError} = await authClient.from('near_rh_access')
-      .select('user_id,is_admin,is_psychologist').eq('user_id', user.id).maybeSingle();
+      .select('user_id,is_admin,is_psychologist,can_bill').eq('user_id', user.id).maybeSingle();
     if (check !== authCheck) return;
     if (accessError) {
       showLogin('Não foi possível verificar a autorização. Tente novamente.');
@@ -2349,6 +2351,7 @@ async function authorizeSession(session) {
     if (check !== authCheck) return;
     cloudUser = user.id;
     cloudAdmin = data.is_admin === true;
+    cloudBillingMember = data.can_bill === true;
     cloudPsychologist = data.is_psychologist === true;
     displayCloud(snapshot);
     byId('accountEmail').textContent = user.email || 'Conta autorizada';
@@ -2839,8 +2842,12 @@ const billingClock = minutes => [Math.floor(minutes / 60), minutes % 60].map(val
 const billingMinute = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
 const billingPeriod = month => month.slice(5) + '/' + month.slice(0, 4);
 
+function hasBillingAccess() {
+  return cloudAdmin || cloudBillingMember;
+}
+
 function billingScope() {
-  return cloudAdmin && cloudUser && activeCompany && !directoryOpen && activeModule === 'billing' &&
+  return hasBillingAccess() && cloudUser && activeCompany && !directoryOpen && activeModule === 'billing' &&
     !byId('rhWorkspace').hidden;
 }
 
@@ -2868,14 +2875,16 @@ function renderBilling() {
   const ready = Boolean(data && billingMatches(data));
   const totals = billingTotals(ready ? data.rows : []);
   byId('workNew').disabled = !ready;
-  byId('billingRate').disabled = !ready;
+  byId('billingRate').hidden = !cloudAdmin;
+  byId('billingRate').disabled = !ready || !cloudAdmin;
   byId('billingReport').disabled = !ready || !data.rows.length;
   byId('billingDraft').disabled = !ready || !data.rows.length || totals.pending > 0;
   byId('billingSummary').textContent = ready ? [
     billingDuration(totals.minutes) + ' registradas',
     'Total bruto ' + billingCurrency.format(totals.cents / 100),
     data.rate === null ? 'Sem tarifa cadastrada para o mês' : 'Tarifa do mês ' + billingCurrency.format(data.rate) + '/h',
-    totals.pending ? totals.pending + ' lançamento(s) sem tarifa. Revise e salve após configurar o valor.' : ''
+    totals.pending ? totals.pending + ' lançamento(s) sem tarifa. ' + (cloudAdmin ?
+      'Revise e salve após configurar o valor.' : 'Peça ao administrador para configurar a tarifa e depois salve novamente.') : ''
   ].filter(Boolean).join(' · ') : '';
   if (!ready) return;
   if (!data.rows.length) {
@@ -3079,7 +3088,7 @@ workForm.addEventListener('submit', event => {
   mutateWorkHours();
 });
 byId('billingRate').onclick = () => {
-  if (!billingData || !billingMatches(billingData) || billingSaving) return;
+  if (!cloudAdmin || !billingData || !billingMatches(billingData) || billingSaving) return;
   rateForm.elements.namedItem('hourly_rate').value = billingData.rate ?? '';
   byId('rateContext').textContent = billingData.company + ' · A partir de ' + billingPeriod(billingData.month);
   byId('rateStatus').textContent = '';
@@ -3094,7 +3103,7 @@ for (const dialog of [workDialog, rateDialog]) {
 rateForm.addEventListener('submit', async event => {
   event.preventDefault();
   const context = billingData;
-  if (!context || !billingMatches(context) || billingSaving) return;
+  if (!cloudAdmin || !context || !billingMatches(context) || billingSaving) return;
   const rate = rateForm.elements.namedItem('hourly_rate').value;
   lockBillingForm(rateForm, true);
   try {
