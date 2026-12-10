@@ -215,6 +215,7 @@ input[readonly] { background: var(--bg); }
 <button type="button" data-module="health" aria-controls="health" aria-pressed="false">Saúde do Colaborador</button>
 <button type="button" data-module="training" aria-controls="training" aria-pressed="false">Treinamento e Desenvolvimento</button>
 <button type="button" data-module="minutes" aria-controls="minutes" aria-pressed="false">Atas de Reunião</button>
+<button type="button" data-module="billing" aria-controls="billing" aria-pressed="false" hidden>Horas e Faturamento</button>
 </nav>
 <p id="workspaceEmpty" class="board bottom">Selecione uma empresa para abrir as áreas de trabalho.</p>
 <section id="candidates" hidden>
@@ -336,6 +337,22 @@ input[readonly] { background: var(--bg); }
 <div class="board bottom">
 <label class="company-scope">Buscar registros <input type="search" id="minutesSearch"></label>
 <div class="table-wrap"><table><thead><tr><th scope="col">Data</th><th scope="col">Reunião</th><th scope="col">Responsável pela ata</th><th scope="col">Registro</th></tr></thead><tbody id="minutesRows"></tbody></table></div>
+</div>
+</section>
+<section id="billing" hidden>
+<div class="toolbar"><h2>Horas e Faturamento</h2><button type="button" class="primary" id="workNew" disabled>+ Lançar horas</button></div>
+<div class="board bottom">
+<div class="controls">
+<label>Competência <input type="month" id="billingMonth" min="1900-01" max="2099-12" required></label>
+<button type="button" id="billingRate" disabled>Configurar tarifa</button>
+<button type="button" id="billingReport" disabled>Demonstrativo em PDF</button>
+<button type="button" id="billingDraft" disabled>Preparar dados da NFS-e</button>
+</div>
+<p id="billingSummary" aria-live="polite"></p>
+<p id="billingStatus" class="feedback" role="status"></p>
+<div class="table-wrap">
+<table><thead><tr><th>Data</th><th>Horário</th><th>Intervalo</th><th>Serviço</th><th>Horas</th><th>Valor/h</th><th>Subtotal</th><th>Lançamento</th></tr></thead><tbody id="billingRows"></tbody></table>
+</div>
 </div>
 </section>
 <section id="companyDirectory" hidden>
@@ -522,6 +539,33 @@ input[readonly] { background: var(--bg); }
 <p id="inPersonClimateParticipant"></p>
 <div id="inPersonClimateForm"></div>
 <div class="actions"><button type="button" id="cancelInPersonClimate">Fechar</button></div>
+</dialog>
+<dialog id="workDialog" aria-labelledby="workTitle">
+<form id="workForm">
+<h2 id="workTitle">Lançar horas</h2>
+<p id="workContext"></p>
+<div class="grid">
+<label>Registro de origem <select name="source_ref"></select></label>
+<label>Data <input name="work_date" type="date" required min="1900-01-01" max="2099-12-31"></label>
+<label>Início <input name="start" type="time" required></label>
+<label>Fim <input name="end" type="time" required></label>
+<label>Intervalo (minutos) <input name="break_minutes" type="number" min="0" max="1438" step="1" value="0" required></label>
+</div>
+<label>Descrição para cobrança <input name="description" maxlength="180" required aria-describedby="workHint"></label>
+<p id="workHint" class="muted">Use uma descrição do serviço sem identificar pacientes ou colaboradores.</p>
+<p class="feedback" id="workStatus" role="status"></p>
+<div class="actions"><button type="submit" class="primary">Salvar</button><button type="button" id="workRemove" hidden>Excluir lançamento</button><button type="button" id="workCancel">Cancelar</button></div>
+</form>
+</dialog>
+<dialog id="rateDialog" aria-labelledby="rateTitle">
+<form id="rateForm">
+<h2 id="rateTitle">Valor por hora</h2>
+<p id="rateContext"></p>
+<label>Tarifa em reais <input name="hourly_rate" type="number" min="0.01" max="99999999.99" step="0.01" required></label>
+<p class="muted">A tarifa vale a partir da competência selecionada e é mantida nos lançamentos já tarifados.</p>
+<p id="rateStatus" class="feedback" role="status"></p>
+<div class="actions"><button type="submit" class="primary">Salvar tarifa</button><button type="button" id="rateCancel">Cancelar</button></div>
+</form>
 </dialog>
 <dialog id="reportEditor" aria-labelledby="reportTitle">
 <article id="reportBody"></article>
@@ -1004,7 +1048,8 @@ function showWorkspace() {
   byId('workspaceEmpty').hidden = hasCompany || directoryOpen;
   byId('companyDirectory').hidden = !directoryOpen;
   for (const button of document.querySelectorAll('[data-module]')) {
-    const active = button.dataset.module === activeModule;
+    if (button.dataset.module === 'billing') button.hidden = !cloudAdmin;
+    const active = button.dataset.module === activeModule && !button.hidden;
     button.classList.toggle('primary', active);
     button.setAttribute('aria-pressed', String(active));
     byId(button.dataset.module).hidden = !hasCompany || directoryOpen || !active;
@@ -1029,6 +1074,7 @@ function renderWorkspace() {
   renderHealth();
   renderJournals();
   renderVacancies();
+  if (activeModule === 'billing') loadBilling();
 }
 
 for (const button of document.querySelectorAll('[data-module]')) {
@@ -1041,6 +1087,7 @@ for (const button of document.querySelectorAll('[data-module]')) {
     showWorkspace();
     reportModule('');
     if (activeModule === 'climate') climateAdminAction(async () => {});
+    if (activeModule === 'billing') loadBilling();
   });
 }
 byId('workspaceCompany').addEventListener('change', event => {
@@ -2222,6 +2269,14 @@ function showLogin(message = '') {
   authCheck++;
   cloudUser = '';
   cloudAdmin = false;
+  billingData = null;
+  billingEdit = null;
+  billingSequence++;
+  workForm.reset();
+  rateForm.reset();
+  workForm.elements.namedItem('source_ref').replaceChildren();
+  renderBilling();
+  if (activeModule === 'billing') activeModule = 'candidates';
   climateIdentity = null;
   employeeAssignments = [];
   trackedCycles = [];
@@ -2768,6 +2823,294 @@ vacancyDialog.addEventListener('cancel',event => {
 for (const [button, title] of [['jumpVacancies','vacancyTitle'],['jumpCandidates','candidateListTitle']]) {
   byId(button).onclick = () => byId(title).focus();
 }
+const billingMonth = byId('billingMonth');
+const workDialog = byId('workDialog');
+const workForm = byId('workForm');
+const rateDialog = byId('rateDialog');
+const rateForm = byId('rateForm');
+const billingCurrency = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
+let billingSequence = 0;
+let billingData = null;
+let billingEdit = null;
+let billingSaving = false;
+
+const billingDuration = minutes => Math.floor(minutes / 60) + 'h ' + String(minutes % 60).padStart(2, '0') + 'min';
+const billingClock = minutes => [Math.floor(minutes / 60), minutes % 60].map(value => String(value).padStart(2,'0')).join(':');
+const billingMinute = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+const billingPeriod = month => month.slice(5) + '/' + month.slice(0, 4);
+
+function billingScope() {
+  return cloudAdmin && cloudUser && activeCompany && !directoryOpen && activeModule === 'billing' &&
+    !byId('rhWorkspace').hidden;
+}
+
+function currentBillingMonth() {
+  return new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Sao_Paulo'}).slice(0, 7);
+}
+
+function billingMatches(context) {
+  return billingScope() && context.revision === authCheck &&
+    context.company === activeCompany && context.month === billingMonth.value;
+}
+
+function billingTotals(rows) {
+  return {
+    minutes: rows.reduce((total, row) => total + row.minutes, 0),
+    cents: rows.reduce((total, row) => total + Math.round(Number(row.amount) * 100), 0),
+    pending: rows.filter(row => row.amount === null).length
+  };
+}
+
+function renderBilling() {
+  const body = byId('billingRows');
+  body.replaceChildren();
+  const data = billingData;
+  const ready = Boolean(data && billingMatches(data));
+  const totals = billingTotals(ready ? data.rows : []);
+  byId('workNew').disabled = !ready;
+  byId('billingRate').disabled = !ready;
+  byId('billingReport').disabled = !ready || !data.rows.length;
+  byId('billingDraft').disabled = !ready || !data.rows.length || totals.pending > 0;
+  byId('billingSummary').textContent = ready ? [
+    billingDuration(totals.minutes) + ' registradas',
+    'Total bruto ' + billingCurrency.format(totals.cents / 100),
+    data.rate === null ? 'Sem tarifa cadastrada para o mês' : 'Tarifa do mês ' + billingCurrency.format(data.rate) + '/h',
+    totals.pending ? totals.pending + ' lançamento(s) sem tarifa. Revise e salve após configurar o valor.' : ''
+  ].filter(Boolean).join(' · ') : '';
+  if (!ready) return;
+  if (!data.rows.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = 8;
+    cell.textContent = 'Nenhuma hora lançada nesta competência.';
+  }
+  for (const item of data.rows) {
+    const row = body.insertRow();
+    for (const value of billingValues(item)) row.insertCell().textContent = value;
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'Editar';
+    edit.addEventListener('click', () => openWorkHours(item));
+    row.insertCell().append(edit);
+  }
+}
+
+function billingValues(item) {
+  return [
+    displayDate(item.work_date), billingClock(item.start_minute) + '–' + billingClock(item.end_minute),
+    item.break_minutes + ' min', item.description, billingDuration(item.minutes),
+    item.hourly_rate === null ? 'Pendente' : billingCurrency.format(item.hourly_rate),
+    item.amount === null ? 'Pendente' : billingCurrency.format(item.amount)
+  ];
+}
+
+async function loadBilling() {
+  const sequence = ++billingSequence;
+  billingData = null;
+  renderBilling();
+  const status = byId('billingStatus');
+  status.textContent = '';
+  if (!billingScope()) return;
+  if (!billingMonth.value) billingMonth.value = currentBillingMonth();
+  if (!billingMonth.checkValidity()) return;
+  const context = {company: activeCompany, month: billingMonth.value, revision: authCheck};
+  const companyId = companyKey(context.company);
+  const first = context.month + '-01';
+  const next = new Date(first + 'T00:00:00Z');
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  status.textContent = 'Carregando horas…';
+  const rowsQuery = () => authClient.from('near_rh_work_hours')
+    .select('id,work_date,start_minute,end_minute,break_minutes,description,source_ref,hourly_rate,minutes,amount,version')
+    .eq('company_id', companyId).gte('work_date', first).lt('work_date', next.toISOString().slice(0, 10))
+    .order('work_date').order('start_minute').order('id');
+  const pageSize = 500;
+  try {
+    const [rates, initial] = await Promise.all([
+      authClient.from('near_rh_billing_rates').select('hourly_rate').eq('company_id', companyId)
+        .lte('effective_on', first).order('effective_on', {ascending:false}).limit(1).maybeSingle(),
+      rowsQuery().range(0, pageSize - 1)
+    ]);
+    if (rates.error || initial.error) throw new Error('Não foi possível carregar as horas e tarifas.');
+    const rows = [...initial.data];
+    let count = initial.data.length;
+    while (count === pageSize && sequence === billingSequence && billingMatches(context)) {
+      const page = await rowsQuery().range(rows.length, rows.length + pageSize - 1);
+      if (page.error) throw new Error('Não foi possível carregar todos os lançamentos do mês.');
+      rows.push(...page.data);
+      count = page.data.length;
+    }
+    if (sequence !== billingSequence || !billingMatches(context)) return;
+    billingData = {...context, rows, rate: rates.data?.hourly_rate ?? null};
+    status.textContent = '';
+    renderBilling();
+  } catch (error) {
+    if (sequence === billingSequence && billingMatches(context)) status.textContent = error.message;
+  }
+}
+
+function openWorkHours(original = null) {
+  if (!billingData || !billingMatches(billingData) || billingSaving) return;
+  const {month, company, revision, rows} = billingData;
+  const sources = new Map();
+  const used = new Set(rows.filter(row => row.id !== original?.id).map(row => row.source_ref));
+  const select = workForm.elements.namedItem('source_ref');
+  select.replaceChildren(new Option('Lançamento manual', ''));
+  for (const mode of ['minutes', 'training']) {
+    for (const item of modules[mode]) {
+      const ref = mode + ':' + item.id;
+      if (!belongsToCompany(item, company) || !item.date.startsWith(month + '-') || used.has(ref) || ref.length > 250) continue;
+      const description = mode === 'minutes' ? 'Reunião' : 'Treinamento e desenvolvimento';
+      sources.set(ref, {item, description});
+      select.add(new Option(displayDate(item.date) + ' · ' + description + ' · ' + (item.title || item.role), ref));
+    }
+  }
+  if (original?.source_ref && !sources.has(original.source_ref)) {
+    select.add(new Option('Registro vinculado anteriormente', original.source_ref));
+  }
+  billingEdit = {month, company, revision, original, sources, id: original?.id ?? crypto.randomUUID()};
+  const today = new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Sao_Paulo'});
+  const values = {
+    source_ref: original?.source_ref ?? '',
+    work_date: original?.work_date ?? (today.startsWith(month) ? today : month + '-01'),
+    start: original ? billingClock(original.start_minute) : '',
+    end: original ? billingClock(original.end_minute) : '',
+    break_minutes: original?.break_minutes ?? 0,
+    description: original?.description ?? ''
+  };
+  for (const [name, value] of Object.entries(values)) workForm.elements.namedItem(name).value = value;
+  byId('workTitle').textContent = original ? 'Editar lançamento' : 'Lançar horas';
+  byId('workContext').textContent = company + ' · ' + billingPeriod(month);
+  byId('workStatus').textContent = '';
+  byId('workRemove').hidden = !original;
+  workDialog.showModal();
+}
+
+function lockBillingForm(form, locked) {
+  billingSaving = locked;
+  for (const control of form.elements) control.disabled = locked;
+}
+
+async function mutateWorkHours(remove = false) {
+  const context = billingEdit;
+  if (!context || !billingMatches(context) || billingSaving) return;
+  const {original, company, id, month} = context;
+  const feedback = byId('workStatus');
+  const values = Object.fromEntries(new FormData(workForm));
+  const start = billingMinute(values.start);
+  const end = billingMinute(values.end);
+  const pause = Number(values.break_minutes);
+  if (!remove && (!values.work_date.startsWith(month + '-') || !values.description.trim() ||
+      !values.start || !values.end || end - start <= pause)) {
+    feedback.textContent = 'Confira a competência, informe a descrição e use um horário de fim posterior ao início mais o intervalo.';
+    return;
+  }
+  if (remove && (!original || !window.confirm('Excluir este lançamento de horas?'))) return;
+  const payload = {
+    work_date: values.work_date, start_minute: start, end_minute: end, break_minutes: pause,
+    description: values.description.trim(), source_ref: values.source_ref || null
+  };
+  lockBillingForm(workForm, true);
+  try {
+    const table = authClient.from('near_rh_work_hours');
+    const scoped = query => query.eq('id', id).eq('version', original.version);
+    const query = remove ? scoped(table.delete()) : original ?
+      scoped(table.update(payload)) : table.insert({...payload, id, company_id:companyKey(company)});
+    const {data, error} = await query.select('id').maybeSingle();
+    if (!billingMatches(context)) return;
+    if (error?.code === '23505') throw new Error('Já existe um lançamento para esse registro ou horário. Atualize a lista para conferir.');
+    if (error || !data) throw new Error('Não foi possível concluir. Feche o formulário e atualize os lançamentos para conferir.');
+    workDialog.close();
+    await loadBilling();
+  } catch (error) {
+    if (billingMatches(context)) feedback.textContent = error.message;
+  } finally {
+    lockBillingForm(workForm, false);
+  }
+}
+
+function showBillingReport(draft = false) {
+  const data = billingData;
+  if (!data || !billingMatches(data) || !data.rows.length) return;
+  const {minutes, cents, pending} = billingTotals(data.rows);
+  if (draft && pending) return;
+  const period = billingPeriod(data.month);
+  openReport(draft ? 'Dados para emissão da NFS-e' : 'Demonstrativo de serviços prestados', data.company + ' · Competência ' + period);
+  reportText('p', 'Horas registradas: ' + billingDuration(minutes));
+  reportText('p', 'Valor bruto dos serviços: ' + billingCurrency.format(cents / 100));
+  if (draft) {
+    reportText('p', 'Descrição sugerida: Serviços prestados na competência ' + period + ', conforme demonstrativo de horas.');
+    reportText('p', 'Complete o CNPJ do tomador, o código do serviço e os dados tributários no emissor oficial.');
+    const link = reportText('a', 'Abrir Emissor Nacional de NFS-e');
+    link.href = 'https://www.nfse.gov.br/EmissorNacional';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+  } else {
+    if (pending) reportText('p', 'Demonstrativo parcial. Há ' + pending + ' lançamento(s) sem tarifa, excluídos do valor bruto.');
+    const table = document.createElement('table');
+    const heading = table.createTHead().insertRow();
+    for (const label of ['Data', 'Horário', 'Intervalo', 'Serviço', 'Horas', 'Valor/h', 'Subtotal']) {
+      reportText('th', label, heading).scope = 'col';
+    }
+    const body = table.createTBody();
+    for (const item of data.rows) {
+      const row = body.insertRow();
+      for (const value of billingValues(item)) row.insertCell().textContent = value;
+    }
+    byId('reportBody').append(table);
+  }
+  byId('reportEditor').showModal();
+}
+
+billingMonth.addEventListener('change', loadBilling);
+byId('workNew').onclick = () => openWorkHours();
+byId('workCancel').onclick = () => workDialog.close();
+byId('workRemove').onclick = () => mutateWorkHours(true);
+byId('billingReport').onclick = () => showBillingReport();
+byId('billingDraft').onclick = () => showBillingReport(true);
+workForm.elements.namedItem('source_ref').addEventListener('change', event => {
+  const source = billingEdit?.sources.get(event.target.value);
+  if (!source) return;
+  workForm.elements.namedItem('work_date').value = source.item.date;
+  workForm.elements.namedItem('start').value = source.item.time ?? '';
+  workForm.elements.namedItem('end').value = source.item.end ?? '';
+  workForm.elements.namedItem('description').value = source.description;
+});
+workForm.addEventListener('submit', event => {
+  event.preventDefault();
+  mutateWorkHours();
+});
+byId('billingRate').onclick = () => {
+  if (!billingData || !billingMatches(billingData) || billingSaving) return;
+  rateForm.elements.namedItem('hourly_rate').value = billingData.rate ?? '';
+  byId('rateContext').textContent = billingData.company + ' · A partir de ' + billingPeriod(billingData.month);
+  byId('rateStatus').textContent = '';
+  rateDialog.showModal();
+};
+byId('rateCancel').onclick = () => rateDialog.close();
+for (const dialog of [workDialog, rateDialog]) {
+  dialog.addEventListener('cancel', event => {
+    if (billingSaving) event.preventDefault();
+  });
+}
+rateForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const context = billingData;
+  if (!context || !billingMatches(context) || billingSaving) return;
+  const rate = rateForm.elements.namedItem('hourly_rate').value;
+  lockBillingForm(rateForm, true);
+  try {
+    const {error} = await authClient.from('near_rh_billing_rates').upsert({
+      company_id: companyKey(context.company), effective_on: context.month + '-01', hourly_rate: Number(rate)
+    }, {onConflict: 'company_id,effective_on'});
+    if (!billingMatches(context)) return;
+    if (error) throw new Error('Não foi possível salvar a tarifa. Atualize para conferir.');
+    rateDialog.close();
+    await loadBilling();
+  } catch (error) {
+    if (billingMatches(context)) byId('rateStatus').textContent = error.message;
+  } finally {
+    lockBillingForm(rateForm, false);
+  }
+});
 startAuth();
 </script>
 </body>
