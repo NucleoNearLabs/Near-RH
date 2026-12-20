@@ -306,8 +306,10 @@ input[readonly] { background: var(--bg); }
 </div></div>
 <div class="controls bottom">
 <label>Ano do relatório <input id="healthYear" type="number" min="1900" max="2100"></label>
-<button id="healthReport">Emitir relatório gerencial</button>
+<label>Destinatário <select id="healthAudience"><option value="management">Relatório para gestão</option><option value="clinical">Relatório para psicólogo</option></select></label>
+<button class="primary" id="healthReport">Gerar relatório</button>
 </div>
+<p id="audienceHint" class="muted">Resumo anual da empresa, sem filtro por colaborador nem relatos individuais.</p>
 <div class="table-wrap"><table><thead><tr><th>Data</th><th>Colaborador</th><th>Profissional</th><th>Registro</th></tr></thead><tbody id="healthRows"></tbody></table></div>
 </div>
 </div>
@@ -348,6 +350,7 @@ input[readonly] { background: var(--bg); }
 <button type="button" id="billingReport" disabled>Demonstrativo em PDF</button>
 <button type="button" id="billingDraft" disabled>Preparar dados da NFS-e</button>
 </div>
+<details id="autoHours"><summary>Lançamentos automáticos</summary><p>Minutos por nova atividade nesta empresa, para sua conta neste navegador. Use 0 para desativar. Os relatórios não geram cobrança adicional.</p><div class="grid" id="autoFields"></div></details>
 <p id="billingSummary" aria-live="polite"></p>
 <p id="billingStatus" class="feedback" role="status"></p>
 <div class="table-wrap">
@@ -861,7 +864,11 @@ form.addEventListener('submit', async event => {
     const record = {...values, id, history};
     const {shared, technical} = separateCandidate(record);
     const technicalChange = cloudPsychologist ? {company: companyKey(values.company), id, technical} : undefined;
+    const newCandidate = !selected;
+    const previousTests = clinicalByCompany.get(companyKey(values.company))?.get(id) ?? {};
+    const assessmentFields = ['ac','beta','bfp','other',...bfpFields,'reportAnalysis','reportConclusion']; const firstAssessment = cloudPsychologist && assessmentFields.some(k=>technical[k]?.trim()) && !assessmentFields.some(k=>previousTests[k]?.trim());
     await commit(selected ? records.map(item => item.id === id && belongsToCompany(item, values.company) ? shared : item) : [...records, shared], technicalChange);
+    if (firstAssessment || newCandidate) void autoHours(firstAssessment ? 'assessment' : 'candidates',id,values.company);
     editor.close();
     byId('feedback').textContent = 'Candidatura salva.';
     if (generateReport) openCandidateReport(record);
@@ -1315,9 +1322,11 @@ moduleForm.addEventListener('submit', async event => {
     }
     if (item.deadline && !validModuleDate(item.deadline)) throw new Error('Informe um prazo válido.');
     item.id = moduleSelected?.id ?? crypto.randomUUID();
+    const newWeekly = staffMode && !moduleSelected; const activityDay = modField('week').value;
     const list = modules[moduleMode];
     await saveModules({...modules, [moduleMode]: moduleSelected ?
       list.map(entry => entry.id === item.id && belongsToCompany(entry, item.company) ? item : entry) : [...list, item]});
+    if (newWeekly) void autoHours('staff',item.id,item.company,activityDay);
     if (!staffMode && validYear(item.cycle)) {
       byId('climateYear').value = item.cycle;
       renderModules();
@@ -1579,8 +1588,10 @@ byId('climateFile').addEventListener('change', async event => {
       return;
     }
     const suggested = suggestActions(survey, modules.actions);
+    const firstSurvey = !modules.surveys.some(sameYear);
     await saveModules({...modules, surveys: [...modules.surveys.filter(item => !sameYear(item)), survey],
       actions: [...modules.actions, ...suggested]});
+    if (firstSurvey) void autoHours('surveys',year,company);
     byId('climateYear').value = year;
     renderModules();
     reportModule('Pesquisa de ' + year + ' importada. ' + suggested.length + ' sugestões acrescentadas ao plano.');
@@ -1754,6 +1765,7 @@ function lockVault() {
     renderWeekly();
   }
   vaultGeneration++;
+  byId('healthAudience').value = 'management'; byId('healthAudience').onchange();
   vaultKey = null;
   vaultEnvelope = null;
   vaultSessions = [];
@@ -1937,7 +1949,8 @@ healthForm.addEventListener('submit', async event => {
       throw new Error('Preencha colaborador, data, profissional e condições no acolhimento.');
     }
     const item = {...input, id:healthSelected?.id ?? crypto.randomUUID()};
-    const sessions = healthSelected ? vaultSessions.map(entry => entry.id === item.id && belongsToCompany(entry, item.company) ? item : entry) : [...vaultSessions, item];
+    const isNewSession = !healthSelected;
+    const sessions = healthSelected ? vaultSessions.map(entry => entry.id === item.id ? item : entry) : [...vaultSessions, item];
     const encrypted = await encryptSessions(company, sessions, vaultKey, decodeBytes(decodeVault(previous, company).salt));
     if (generation !== vaultGeneration) return;
     if (localStorage.getItem(vaultStorageKey(company)) !== previous) {
@@ -1951,6 +1964,7 @@ healthForm.addEventListener('submit', async event => {
     healthEditor.close();
     renderHealth();
     reportModule('Sessão registrada.');
+    if (isNewSession) void autoHours('health',item.id,company,item.date);
   } catch (error) {
     if (generation === vaultGeneration) byId('healthFeedback').textContent = error.message;
   } finally {
@@ -1959,21 +1973,64 @@ healthForm.addEventListener('submit', async event => {
 });
 
 byId('healthYear').value = currentDate().slice(0, 4);
+function revisarAcolhimento(value) {
+  return value.trim().split(/\r?\n/).map(line => {
+    const clean = line.trim().replace(/[ \t]+/g,' ').replace(/ +([,.;!?])/g,'$1')
+      .replace(/([,;!?])(?=\p{L})/gu,'$1 ')
+      .replace(/\b(nao|tambem|relacao|situacao|comunicacao|orientacao|sessao|intervencao|dificulade|acompanhmento|colabordor)\b/gi,
+        word => {
+          const fixed = {nao:'não',tambem:'também',relacao:'relação',situacao:'situação',comunicacao:'comunicação',orientacao:'orientação',sessao:'sessão',intervencao:'intervenção',dificulade:'dificuldade',acompanhmento:'acompanhamento',colabordor:'colaborador'}[word.toLowerCase()];
+          return word === word.toUpperCase() ? fixed.toUpperCase() : fixed;
+        })
+      .replace(/(^|[.!?] +)\p{Ll}/gu, part => part.toLocaleUpperCase('pt-BR'));
+    return clean + (/\p{L}$/u.test(clean) ? '.' : '');
+  }).join('\n');
+}
+
+byId('healthAudience').onchange = () => {
+  byId('audienceHint').textContent = byId('healthAudience').value === 'clinical'
+    ? 'Informe o nome completo no campo Colaborador. Revise o texto antes de imprimir. As edições valem apenas para esta cópia.'
+    : 'Resumo anual da empresa, sem filtro por colaborador nem relatos individuais.';
+};
 byId('healthReport').addEventListener('click', () => {
-  if (!vaultKey) return;
+  if (!cloudPsychologist || !vaultKey || !activeCompany) return;
   const year = byId('healthYear').value;
-  if (!validYear(year)) {
-    reportModule('Informe um ano válido para emitir o relatório.');
-    return;
-  }
+  if (!validYear(year)) return reportModule('Informe um ano válido.');
   const sessions = vaultSessions.filter(item => item.date.startsWith(year + '-'));
-  const people = new Set(sessions.map(item => normalize(item.employee).trim().replace(/\s+/g, ' '))).size;
-  openReport('Relatório gerencial de acolhimentos', activeCompany + ' · ' + year);
-  if (people > 0 && people < 5) {
-    reportText('p', 'Volume insuficiente para divulgar os totais com privacidade.');
+  const context = activeCompany + ' · ' + year;
+  if (byId('healthAudience').value === 'clinical') {
+    const name = byId('employeeLookup').value.trim();
+    const entries = sessions.filter(item => item.employee.trim() === name).sort((a,b)=>a.date.localeCompare(b.date));
+    if (!entries.length) return alert('Selecione o nome completo de um colaborador com sessões no ano escolhido.');
+    openReport('Acolhimentos individuais · Uso exclusivo do psicólogo', context);
+    reportText('h3',name);
+    reportText('p','Documento confidencial. Confira a identificação e a redação antes de imprimir.');
+    for (const item of entries) {
+      reportText('h3',displayDate(item.date) + ' · ' + item.professional);
+      for (const [field,title] of [['presentation','Demanda e condições relatadas'],['interventions','Intervenções realizadas'],['followup','Acompanhamento e próximos passos']]) {
+        if (!item[field].trim()) continue;
+        reportText('h4',title);
+        const p = reportText('p',revisarAcolhimento(item[field]));
+        p.style.whiteSpace = 'pre-wrap';
+        p.contentEditable = 'plaintext-only';
+        p.spellcheck = true;
+        p.lang = 'pt-BR';
+        p.title = 'Clique para revisar esta cópia';
+      }
+    }
   } else {
-    reportText('p', 'Sessões realizadas: ' + sessions.length);
-    reportText('p', 'Colaboradores acolhidos: ' + people);
+    openReport('Acolhimentos · Relatório para gestão',context);
+    const people = new Set(sessions.map(item => normalize(item.employee).trim().replace(/\s+/g,' '))).size;
+    if (!people) reportText('p','Não há sessões registradas neste prontuário no período selecionado.');
+    else if (people < 5) reportText('p','Os totais foram omitidos para preservar a identidade das pessoas atendidas.');
+    else {
+      reportText('h3','Utilização do serviço');
+      reportText('p','No período, a equipe realizou ' + sessions.length + ' acolhimentos para ' + people + ' colaboradores, com média de ' + (sessions.length/people).toLocaleString('pt-BR',{maximumFractionDigits:1}) + ' por pessoa.');
+      reportText('p','Os números descrevem o uso do serviço e não permitem concluir quais foram as causas das demandas ou a condição de saúde da equipe.');
+      reportText('h3','Orientação para a gestão');
+      reportText('p','Use esses dados para planejar a disponibilidade de horários e divulgar os canais de acolhimento a toda a equipe.');
+    }
+    reportText('p','Fonte dos dados — prontuário local da empresa no ano selecionado. Relatos e identificações individuais foram omitidos.');
   }
   byId('reportEditor').showModal();
 });
@@ -2108,6 +2165,7 @@ for (const mode of Object.keys(journalFields)) {
       if (!validJournal(mode, item)) throw new Error('Confira os campos obrigatórios, as datas e os horários.');
       const list = existing ? modules[mode].map(entry => entry.id === item.id && belongsToCompany(entry, item.company) ? item : entry) : [...modules[mode], item];
       await saveModules({...modules, [mode]: list});
+      if (!existing) void autoHours(mode,item.id,item.company,item.date);
       if (dialog.open) openSavedJournal(mode, form, item);
       reportModule('Registro salvo.');
     } catch (error) {
@@ -2708,9 +2766,11 @@ byId('publishClimateSummary').addEventListener('click', () => climateAdminAction
   if (!survey) return;
   const {identified, ...aggregate} = survey;
   const actions = suggestActions(aggregate, modules.actions);
+  const firstSurvey = !modules.surveys.some(item=>belongsToCompany(item,aggregate.company) && item.year===aggregate.year);
   await saveModules({...modules, surveys: [...modules.surveys.filter(item =>
     !(belongsToCompany(item, aggregate.company) && item.year === aggregate.year)), aggregate],
     actions: [...modules.actions, ...actions]});
+  if (firstSurvey) void autoHours('surveys',aggregate.year,aggregate.company);
   byId('climateYear').value = aggregate.year;
   renderModules();
   reportModule('Resultados agregados disponibilizados no painel da empresa. ' + actions.length + ' sugestões acrescentadas.');
@@ -2842,6 +2902,77 @@ const billingClock = minutes => [Math.floor(minutes / 60), minutes % 60].map(val
 const billingMinute = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
 const billingPeriod = month => month.slice(5) + '/' + month.slice(0, 4);
 
+const autoServices = {
+  health:'Saúde do Colaborador', staff:'Acompanhamento semanal', training:'Treinamento e desenvolvimento',
+  minutes:'Reunião', candidates:'Recrutamento e seleção', assessment:'Avaliação profissional', surveys:'Pesquisa de clima'
+};
+function autoKey(company,mode) {
+  return ['near-rh-hours',cloudUser,companyKey(company),mode].join(':');
+}
+function autoDuration(company,mode) {
+  const n = Number(localStorage.getItem(autoKey(company,mode)) ?? 60);
+  return Number.isInteger(n) && n >= 0 && n <= 720 ? n : 60;
+}
+byId('autoHours').addEventListener('toggle', () => {
+  const panel = byId('autoFields');
+  panel.replaceChildren();
+  if (!byId('autoHours').open || !billingScope()) return;
+  const company = activeCompany;
+  for (const [mode,title] of Object.entries(autoServices)) {
+    const label = document.createElement('label');
+    label.textContent = title;
+    const input = document.createElement('input');
+    Object.assign(input,{type:'number',min:0,max:720,value:autoDuration(company,mode)});
+    input.onchange = () => {
+      if (!billingScope() || company !== activeCompany || !input.value || !input.checkValidity()) {
+        input.value = autoDuration(company,mode);
+        return;
+      }
+      try {localStorage.setItem(autoKey(company,mode),input.value);}
+      catch {alert('Não foi possível salvar a configuração neste navegador.');}
+    };
+    label.append(input);
+    panel.append(label);
+  }
+});
+async function autoHours(mode,id,company,date = currentDate()) {
+  if (!hasBillingAccess() || !cloudUser || !company || !id) return;
+  const user = cloudUser;
+  const company_id = companyKey(company);
+  const source_ref = mode + ':' + id;
+  try {
+    const duration = autoDuration(company,mode);
+    if (!duration) return;
+    const table = () => authClient.from('near_rh_work_hours');
+    for (let attempt=0;attempt<3;attempt++) {
+      const {data,error} = await table().select('start_minute,end_minute,source_ref')
+        .eq('company_id',company_id).eq('user_id',user).eq('work_date',date);
+      if (error) throw error;
+      if (user !== cloudUser) return;
+      if (data.some(row=>row.source_ref === source_ref)) return;
+      // Internal interval required by the existing ledger. Only the duration is reported.
+      const free = start => !data.some(r=>start < r.end_minute && start + duration > r.start_minute);
+      let start = 480;
+      while (start+duration<=1439 && !free(start)) start++;
+      if (start+duration>1439) {
+        start = 0;
+        while (start<480 && !free(start)) start++;
+        if (start===480) break;
+      }
+      const result = await table().upsert({id:crypto.randomUUID(),company_id,work_date:date,
+        start_minute:start,end_minute:start+duration,break_minutes:0,source_ref,
+        description:'Automático · ' + autoServices[mode]},
+        {onConflict:'user_id,company_id,source_ref',ignoreDuplicates:true});
+      if (!result.error) {
+        if (billingScope() && companyKey(activeCompany)===company_id) await loadBilling();
+        return;
+      }
+      if (result.error.code !== '23505') break;
+    }
+  } catch {}
+  if (user===cloudUser) alert('Atividade salva. Não foi possível confirmar o lançamento automático. Confira Horas e Faturamento antes de lançar manualmente.');
+}
+
 function hasBillingAccess() {
   return cloudAdmin || cloudBillingMember;
 }
@@ -2869,6 +3000,7 @@ function billingTotals(rows) {
 }
 
 function renderBilling() {
+  if (!billingScope() || billingData?.company !== activeCompany) byId('autoHours').open = false;
   const body = byId('billingRows');
   body.replaceChildren();
   const data = billingData;
@@ -2905,7 +3037,7 @@ function renderBilling() {
 
 function billingValues(item) {
   return [
-    displayDate(item.work_date), billingClock(item.start_minute) + '–' + billingClock(item.end_minute),
+    displayDate(item.work_date), item.description.startsWith('Automático · ') ? 'Por duração' : billingClock(item.start_minute) + '–' + billingClock(item.end_minute),
     item.break_minutes + ' min', item.description, billingDuration(item.minutes),
     item.hourly_rate === null ? 'Pendente' : billingCurrency.format(item.hourly_rate),
     item.amount === null ? 'Pendente' : billingCurrency.format(item.amount)
@@ -2989,6 +3121,7 @@ function openWorkHours(original = null) {
   byId('workTitle').textContent = original ? 'Editar lançamento' : 'Lançar horas';
   byId('workContext').textContent = company + ' · ' + billingPeriod(month);
   byId('workStatus').textContent = '';
+  if (original?.description.startsWith('Automático · ')) byId('workStatus').textContent = 'Horário de referência para calcular a duração. Não representa ponto registrado.';
   byId('workRemove').hidden = !original;
   workDialog.showModal();
 }
