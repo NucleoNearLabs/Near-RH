@@ -351,6 +351,7 @@ input[readonly] { background: var(--bg); }
 <button type="button" id="billingDraft" disabled>Preparar dados da NFS-e</button>
 </div>
 <details id="autoHours"><summary>Lançamentos automáticos</summary><p>Minutos por nova atividade nesta empresa, para sua conta neste navegador. Use 0 para desativar. Os relatórios não geram cobrança adicional.</p><div class="grid" id="autoFields"></div></details>
+<div id="healthCheck" class="muted" hidden></div>
 <p id="billingSummary" aria-live="polite"></p>
 <p id="billingStatus" class="feedback" role="status"></p>
 <div class="table-wrap">
@@ -2999,6 +3000,20 @@ function billingTotals(rows) {
   };
 }
 
+function weeklyComparison(data) {
+  const weeks = new Map();
+  for (const item of modules.staff) {
+    if (!belongsToCompany(item,data.company) || !item.week.startsWith(data.month+'-')) continue;
+    weeks.set(item.week,(weeks.get(item.week) || 0)+1);
+  }
+  return [...weeks].sort(([a],[b])=>a.localeCompare(b)).map(([day,count])=>{
+    const minutes = data.rows.filter(r=>weekStart(r.work_date)===day &&
+      (/^(staff|health|weekly-recovery):/.test(r.source_ref || '') || /acolhimento|saúde do colaborador|acompanhamento semanal/i.test(r.description)))
+      .reduce((sum,r)=>sum+Number(r.minutes),0);
+    return displayDate(day)+' — '+count+' acompanhamento(s) · '+billingDuration(minutes)+' em lançamentos de saúde';
+  });
+}
+
 function renderBilling() {
   if (!billingScope() || billingData?.company !== activeCompany) byId('autoHours').open = false;
   const body = byId('billingRows');
@@ -3006,6 +3021,15 @@ function renderBilling() {
   const data = billingData;
   const ready = Boolean(data && billingMatches(data));
   const totals = billingTotals(ready ? data.rows : []);
+  const check = byId('healthCheck');
+  check.replaceChildren();
+  const lines = ready ? weeklyComparison(data) : [];
+  check.hidden = !lines.length;
+  if (lines.length) {
+    reportText('strong','Saúde do Colaborador · Conferência por semana',check);
+    for (const line of lines) reportText('div',line,check);
+    reportText('small','Comparação por data e descrição nesta competência. Inclui horas manuais identificadas e automáticas, sem vincular pessoas.',check);
+  }
   byId('workNew').disabled = !ready;
   byId('billingRate').hidden = !cloudAdmin;
   byId('billingRate').disabled = !ready || !cloudAdmin;
