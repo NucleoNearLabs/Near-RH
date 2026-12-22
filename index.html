@@ -280,7 +280,7 @@ input[readonly] { background: var(--bg); }
 </section>
 </section>
 <section id="health" hidden>
-<div class="toolbar"><h2>Saúde do Colaborador</h2><button type="button" class="primary" id="collectiveReport">Relatório consolidado de acolhimentos</button></div>
+<div class="toolbar"><h2>Saúde do Colaborador</h2><div class="actions"><button type="button" hidden id="fullListeningReport">Relatório completo</button><button type="button" class="primary" id="collectiveReport">Relatório consolidado de acolhimentos</button></div></div>
 <div class="board health-selector">
 <label for="employeeLookup">Colaborador <input id="employeeLookup" type="search" list="employeeSuggestions" placeholder="Digite ou selecione um nome" autocomplete="off"></label>
 <datalist id="employeeSuggestions"></datalist>
@@ -1782,6 +1782,7 @@ function lockVault() {
 function renderHealth() {
   const authorized = Boolean(cloudPsychologist && activeCompany);
   const unlocked = authorized && Boolean(vaultKey);
+  byId('fullListeningReport').hidden = !authorized;
   byId('clinicalDenied').hidden = authorized;
   byId('clinicalContents').hidden = !authorized;
   renderEmployeeSuggestions();
@@ -2003,6 +2004,71 @@ const collectiveTopics = [
   ['Reconhecimento e desenvolvimento', /\b(reconhecimento|valorizacao|crescimento profissional|plano de carreira|promocao|capacitacao|desenvolvimento profissional)\b/, 'Explicitar critérios de desenvolvimento e acompanhar a cobertura dos planos de aprendizagem.'],
   ['Descanso e recuperação', /\b(cansac\w*|cansad\w*|fadiga|exaust\w*|esgotamento|descanso|pausas?|intervalos?|jornada\w*)\b/, 'Revisar escalas e acompanhar o cumprimento das pausas previstas.']
 ];
+
+
+function fullListeningReport() {
+  if (!cloudPsychologist || !activeCompany) return;
+  const groups = new Map(), names = new Set();
+  function add(row, date, heading, fields) {
+    const name = row.employee.trim().replace(/\s+/g,' ');
+    if (!name) return;
+    const key = normalize(name);
+    if (!groups.has(key)) groups.set(key, []);
+    names.add(name);
+    for (const other of [row.professional,row.reviewer]) if (other?.trim()) names.add(other.trim());
+    groups.get(key).push({date,heading,fields});
+  }
+  for (const row of modules.staff) {
+    if (!belongsToCompany(row,activeCompany)) continue;
+    add(row,row.week,'Acompanhamento semanal',[
+      ['Dificuldades e apoio necessário',row.support],
+      ['Entregas e pontos positivos',row.progress],
+      ['Feedback e combinados',row.feedback]
+    ]);
+  }
+  if (vaultKey) for (const row of vaultSessions) {
+    add(row,row.date,'Acolhimento psicológico',[
+      ['Demanda e condições relatadas',row.presentation],
+      ['Intervenções realizadas',row.interventions],
+      ['Acompanhamento e próximos passos',row.followup]
+    ]);
+  }
+  const cases = Array.from(groups.values());
+  // Avoid exposing the order of the employee list through case numbers.
+  for (let i=cases.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [cases[i],cases[j]]=[cases[j],cases[i]];
+  }
+  const tokens = [...new Set([...names].flatMap(n=>n.split(/\s+/)).filter(n=>n.length>1 && !/^(de|da|do|dos|das)$/i.test(n)).map(normalize))];
+  const known = new Set(tokens);
+  function mask(value) {
+    return value.trim().replace(/\S+@\S+/g,'[contato]')
+      .replace(/\d[\d ()./-]{6,}\d/g,'[número]')
+      .replace(/[\p{L}\p{M}]+/gu,word=>known.has(normalize(word))?'[nome]':word);
+  }
+  openReport('Relatório completo de acolhimentos',activeCompany+' · Histórico completo · Uso exclusivo da Psicologia');
+  reportText('p',vaultKey?'Acompanhamentos e prontuário desbloqueado. Um atendimento pode constar nas duas fontes.':'Somente acompanhamentos. Para incluir as sessões psicológicas, desbloqueie o prontuário e gere o relatório novamente.');
+  reportText('p','Confidencial. O texto pode identificar pessoas pelo contexto. Revise cada trecho antes de salvar. Clique nos parágrafos para editar apenas esta cópia. Para a gestão, use o relatório consolidado.');
+  reportText('p','Pessoas ouvidas: '+cases.length+' · Registros: '+cases.reduce((n,items)=>n+items.length,0)+' · Agrupamento por nome cadastrado. A numeração muda a cada emissão.');
+  cases.forEach((items,index)=>{
+    const section=reportText('section','');
+    if(index) section.style.breakBefore='page';
+    reportText('h3','Pessoa '+String(index+1).padStart(2,'0')+' · '+items.length+(items.length===1?' registro':' registros'),section).style.breakAfter='avoid';
+    items.sort((a,b)=>a.date.localeCompare(b.date)).forEach(({heading,fields},i)=>{
+      reportText('h4',(i+1)+'. '+heading,section).style.breakAfter='avoid';
+      const paragraphs=fields.filter(([,v])=>v?.trim());
+      if (!paragraphs.length) reportText('p','Sem descrição registrada.',section);
+      for (const [label,value] of paragraphs) {
+        reportText('strong',label,section);
+        const p=reportText('p',mask(value),section);
+        p.contentEditable='plaintext-only';
+        p.lang='pt-BR';
+      }
+    });
+  });
+  byId('reportEditor').showModal();
+}
+byId('fullListeningReport').addEventListener('click',fullListeningReport);
 
 function collectiveReport() {
   if (!activeCompany) return reportModule('Selecione uma empresa.');
