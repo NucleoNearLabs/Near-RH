@@ -280,7 +280,7 @@ input[readonly] { background: var(--bg); }
 </section>
 </section>
 <section id="health" hidden>
-<div class="toolbar"><h2>Saúde do Colaborador</h2></div>
+<div class="toolbar"><h2>Saúde do Colaborador</h2><button type="button" class="primary" id="collectiveReport">Relatório consolidado de acolhimentos</button></div>
 <div class="board health-selector">
 <label for="employeeLookup">Colaborador <input id="employeeLookup" type="search" list="employeeSuggestions" placeholder="Digite ou selecione um nome" autocomplete="off"></label>
 <datalist id="employeeSuggestions"></datalist>
@@ -1993,6 +1993,64 @@ byId('healthAudience').onchange = () => {
     ? 'Informe o nome completo no campo Colaborador. Revise o texto antes de imprimir. As edições valem apenas para esta cópia.'
     : 'Resumo anual da empresa, sem filtro por colaborador nem relatos individuais.';
 };
+
+const collectiveTopics = [
+  ['Carga e ritmo de trabalho', /\b(sobrecarg\w*|acumulo de (tarefas|funcoes)|excesso de (trabalho|demandas)|horas? extras?|pressao por (metas|resultados)|prazos? curt\w*|volume de trabalho)\b/, 'Revisar a distribuição de tarefas com as lideranças e acompanhar as horas extras por mês.'],
+  ['Comunicação e alinhamento', /\b(comunicacao|dialogo|feedbacks?|alinhamento|falta de retorno|informacoes desencontradas|passagem de turno)\b/, 'Combinar como repassar mudanças de prioridade e medir o retrabalho por falha de informação.'],
+  ['Liderança e apoio', /\b(lider\w*|chefia|supervis\w*|gestor\w*|coordenador\w*|falta de apoio)\b/, 'Verificar se as equipes recebem orientação e acompanhar a regularidade das conversas com a liderança.'],
+  ['Convivência e respeito', /\b(conflit\w*|desentendimento\w*|desrespeit\w*|discuss\w*|atritos?|fofocas?|convivencia|relacionamento interpessoal)\b/, 'Revisar acordos de convivência e acompanhar a percepção de respeito em pesquisa anônima.'],
+  ['Organização e recursos', /\b(desorganizacao|falta de (material|equipamentos|recursos|treinamento)|retrabalho|processos?|ferramentas?|infraestrutura)\b/, 'Mapear impedimentos com a equipe e medir o prazo para resolver pendências operacionais.'],
+  ['Reconhecimento e desenvolvimento', /\b(reconhecimento|valorizacao|crescimento profissional|plano de carreira|promocao|capacitacao|desenvolvimento profissional)\b/, 'Explicitar critérios de desenvolvimento e acompanhar a cobertura dos planos de aprendizagem.'],
+  ['Descanso e recuperação', /\b(cansac\w*|cansad\w*|fadiga|exaust\w*|esgotamento|descanso|pausas?|intervalos?|jornada\w*)\b/, 'Revisar escalas e acompanhar o cumprimento das pausas previstas.']
+];
+
+function collectiveReport() {
+  if (!activeCompany) return reportModule('Selecione uma empresa.');
+  const clinical = Boolean(cloudPsychologist && vaultKey);
+  const records = modules.staff.filter(r => belongsToCompany(r, activeCompany))
+    .map(r => [r.employee, r.progress, r.support, r.feedback]);
+  if (clinical) for (const r of vaultSessions) records.push([r.employee, r.presentation]);
+  openReport('Acolhimentos · Indicadores para gestão', activeCompany + ' · Histórico completo');
+  reportText('p', clinical
+    ? 'Inclui acompanhamentos e demandas do prontuário desbloqueado neste navegador. Um atendimento registrado nas duas fontes pode aparecer duas vezes.'
+    : 'Inclui todos os acompanhamentos da empresa. Os prontuários estão fora desta análise. Para incluí-los, a Psicologia pode desbloquear o prontuário da empresa e gerar novamente.');
+  const identity = name => normalize(name || '').trim().replace(/\s+/g,' ');
+  const total = new Set(records.map(r => identity(r[0])).filter(Boolean)).size;
+  if (total >= 5) reportText('h3','Pessoas ouvidas: ' + total + ' · Registros de acolhimento: ' + records.length);
+  else if (total) reportText('h3','Pessoas ouvidas: menos de 5 · Totais protegidos');
+  const hits = collectiveTopics.map(([label, pattern, action]) => {
+    const people = new Set();
+    let count = 0;
+    for (const [name, ...fields] of records) {
+      const key = identity(name);
+      if (key && pattern.test(normalize(fields.join(' ')))) {
+        people.add(key);
+        count++;
+      }
+    }
+    return {label, action, count, people:people.size};
+  }).filter(t => t.people >= 5).sort((a,b) => b.people-a.people || b.count-a.count);
+  if (!records.length) reportText('p','Sem registros disponíveis.');
+  else if (!hits.length) reportText('p','Nenhum tema atingiu o mínimo de cinco pessoas distintas. Os resultados ficam ocultos para proteger a identidade dos participantes.');
+  else {
+    reportText('h3','Indicadores e ações sugeridas');
+    reportText('p','O percentual indica a parcela das pessoas ouvidas com menção ao tema. Cada pessoa conta uma vez por tema, mesmo em várias escutas. Os temas podem se sobrepor.');
+    for (const item of hits) {
+      const rate = item.people / total;
+      const block = reportText('div','');
+      block.style.breakInside = 'avoid';
+      reportText('h4',item.label + ' · ' + item.people + ' de ' + total + ' pessoas (' + rate.toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1}) + ') · ' + item.count + ' registros',block);
+      const bar = reportText('div','',block);
+      bar.style.cssText = 'border-top:6px solid #13796e;width:' + rate*100 + '%';
+      reportText('p',item.action,block);
+    }
+    reportText('p','Somente temas com pelo menos cinco pessoas distintas são exibidos. A contagem usa os nomes cadastrados e pode variar com diferenças de grafia.');
+  }
+  reportText('p','Triagem por palavras-chave. Menções podem ser positivas, negativas ou neutras. Valide o contexto com a Psicologia antes de definir prioridades ou compartilhar o relatório.');
+  byId('reportEditor').showModal();
+}
+byId('collectiveReport').addEventListener('click', collectiveReport);
+
 byId('healthReport').addEventListener('click', () => {
   if (!cloudPsychologist || !vaultKey || !activeCompany) return;
   const year = byId('healthYear').value;
